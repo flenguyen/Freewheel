@@ -7,11 +7,13 @@ import {
   chooseLayout,
   formatTimeGap,
   gaugeFraction,
+  gradeReadout,
   nextLayoutChoice,
   nextMarker,
   powerZone,
   raceProgress,
   raceStanding,
+  showSegmentBanner,
   splitLabel,
   splitLine,
 } from "../public/js/view/hud.js";
@@ -94,6 +96,29 @@ test("next marker ahead, inside a segment and wrapping past the finish", () => {
   assert.deepEqual(nextMarker(route, 600), { type: "sprint", label: "Sprint", inM: 100, inside: false });
   assert.deepEqual(nextMarker(route, 900), { type: "start_finish", label: "Finish line", inM: 100, inside: false });
   assert.equal(nextMarker(route, 520, 50), null);
+});
+
+test("grade conveys its direction even without color", () => {
+  assert.deepEqual(gradeReadout(5.2), { sign: "up", value: "+5.2 %" });
+  assert.deepEqual(gradeReadout(-5.2), { sign: "down", value: "−5.2 %" });
+  assert.deepEqual(gradeReadout(-0.01), { sign: "flat", value: "0.0 %" });
+});
+
+test("racing and training get segment notices when their layouts lack the upcoming profile", () => {
+  const route = markedRoute();
+  const ahead = nextMarker(route, 100);
+  const far = { ...ahead, inM: 1500 };
+  assert.equal(showSegmentBanner("race", ahead), true);
+  assert.equal(showSegmentBanner("training", ahead), true);
+  assert.equal(showSegmentBanner("training", far), false);
+  assert.equal(showSegmentBanner("broadcast", ahead), false);
+  assert.equal(showSegmentBanner("cockpit", ahead), false);
+});
+
+test("the training banner leaves the finish line to race mode", () => {
+  const finish = nextMarker(markedRoute(), 900);
+  assert.equal(showSegmentBanner("training", finish), false);
+  assert.equal(showSegmentBanner("race", finish), true);
 });
 
 const rider = (id, lap, distance, extra = {}) => ({ id, name: `R${id}`, is_bot: id > 10, lap, distance, speed: 10, ...extra });

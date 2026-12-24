@@ -12,7 +12,7 @@
 import { routeOffset } from "../route/geometry.js";
 import { t } from "../i18n/i18n.js";
 import { zoneFor } from "../ride/workout.js";
-import { formatDistanceWithUnit, formatDuration, formatNumber, formatSpeed, speedUnit } from "../util/format.js";
+import { formatDistanceWithUnit, formatDuration, formatGrade, formatNumber, formatSpeed, speedUnit } from "../util/format.js";
 
 export const LAYOUTS = Object.freeze(["cockpit", "broadcast", "training", "race"]);
 export const LAYOUT_CHOICES = Object.freeze(["auto", ...LAYOUTS]);
@@ -85,6 +85,19 @@ export function nextMarker(route, distance, lookahead = Infinity) {
     }
   }
   return best;
+}
+
+/** Keep the slope readable without depending on its color. */
+export function gradeReadout(percent) {
+  const grade = Number.isFinite(percent) && Math.abs(percent) >= 0.05 ? percent : 0;
+  const sign = grade > 0 ? "up" : grade < 0 ? "down" : "flat";
+  return { sign, value: `${grade > 0 ? "+" : ""}${formatGrade(grade)} %` };
+}
+
+/** Cockpit and broadcast already show the next segment with their profiles. */
+export function showSegmentBanner(layout, marker) {
+  if (!marker || (!marker.inside && marker.inM > 1000)) return false;
+  return layout === "race" || (layout === "training" && marker.type !== "start_finish");
 }
 
 /** A completed effort in the ticker. Unnamed stretches are distinguished by their start distance. */

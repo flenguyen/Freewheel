@@ -299,3 +299,9 @@ test("holding U only toggles mute once", () => {
   for (const repeat of [false, true]) target.dispatchEvent(Object.assign(new Event("keydown"), { code: "KeyU", repeat }));
   assert.equal(presses, 1);
 });
+
+test("the compact Broadcast list keeps my row in a group starting together", () => {
+  const riders = [1, 2, 3, 4].map((id) => ({ id, distance: 0 }));
+  const rows = nearbyRiders(riders[3], riders, squareRoute(), 3);
+  assert.ok(rows.some(({ rider }) => rider.id === 4));
+});

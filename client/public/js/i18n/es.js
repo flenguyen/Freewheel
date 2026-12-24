@@ -129,7 +129,6 @@ export default {
   "ride.cadence": "Cadencia",
   "ride.grade2": "Pendiente",
   "ride.nearby": "Cerca",
-  "ride.next": "Siguiente",
   "ride.lastSplit": "Último parcial",
   "ride.noWorkoutRunning": "Ningún entrenamiento en marcha",
   "ride.stop": "Parar",

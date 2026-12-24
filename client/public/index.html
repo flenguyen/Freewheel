@@ -422,13 +422,6 @@
               </div>
               <p id="ftp-source" class="field-hint ride-only"></p>
               <p id="level-label" class="muted" hidden></p>
-              <div class="m-field" id="buddy-field" hidden>
-                <span class="m-field-label" id="buddy-label" data-i18n="buddy.label">Riding buddy</span>
-                <div class="m-seg" id="buddy-choice" role="group" aria-labelledby="buddy-label" aria-describedby="buddy-hint">
-                  <button type="button" data-buddy="" aria-pressed="true" data-i18n="buddy.off">Off</button>
-                </div>
-                <span class="m-hint" id="buddy-hint" data-i18n="buddy.hint">On free rides, your bot eases back after a break. The server gets days away and last ride load.</span>
-              </div>
             </fieldset>
 
             <fieldset id="workout-setup" hidden>
@@ -554,6 +547,13 @@
               </div>
               <button type="button" id="bluetooth-settings" class="secondary small" data-i18n="setup.bluetoothSettings" hidden>Bluetooth settings</button>
             </fieldset>
+            <div class="m-field" id="buddy-field" hidden>
+              <span class="m-field-label" id="buddy-label" data-i18n="buddy.label">Riding buddy</span>
+              <div class="m-seg" id="buddy-choice" role="group" aria-labelledby="buddy-label" aria-describedby="buddy-hint">
+                <button type="button" data-buddy="" aria-pressed="true" data-i18n="buddy.off">Off</button>
+              </div>
+              <span class="m-hint" id="buddy-hint" data-i18n="buddy.hint">On free rides, your bot eases back after a break. The server gets days away and last ride load.</span>
+            </div>
             </div>
 
             <!-- Always in reach: the card's own footer on wide screens, a bar at the bottom of the screen on phones. -->
@@ -1272,7 +1272,7 @@
             </div>
 
             <p id="milestone-banner" class="milestone-banner" aria-live="polite" hidden></p>
-            <div class="marker-banner" id="marker-banner" hidden><span class="caption" data-m="banner-label" data-i18n="ride.sprint">Sprint</span><strong data-m="banner-distance">600 m</strong></div>
+            <div class="marker-banner glass" id="marker-banner" hidden><span class="caption" data-m="banner-label" data-i18n="ride.sprint">Sprint</span><strong data-m="banner-distance">600 m</strong></div>
             <p id="split-toast" class="toast-split glass" role="status" hidden></p>
           </div>
 
@@ -1316,7 +1316,7 @@
                 <span class="num-m" data-m="hr">–</span><span class="caption">bpm</span>
               </div>
             </div>
-            <div class="upcoming">
+            <div class="upcoming glass">
               <span class="upcoming-label" data-m="next-marker" data-i18n="ride.roadAhead">Road ahead</span>
               <canvas id="upcoming" class="canvas-upcoming" aria-label="Elevation of the next 2 km" data-i18n-attr="aria-label:ride.elevationOfTheNext"></canvas>
             </div>
@@ -1325,21 +1325,25 @@
           <!-- B · Broadcast -->
           <div class="layout layout-broadcast">
             <div class="bar glass">
-              <div class="bar-power"><span class="caption" data-i18n="ride.power">Power</span><span class="num-l" data-m="power">0</span><span class="bar-sub"><span data-m="wkg">0.0</span> W/kg<span data-m="target-suffix"></span></span></div>
+              <div class="bar-power"><span class="caption" data-i18n="ride.power">Power</span><span class="metric-value"><span class="num-l" data-m="power">0</span><span class="unit">W</span></span><span class="bar-sub"><span data-m="wkg">0.0</span> W/kg<span data-m="target-suffix"></span></span></div>
               <div><span class="caption" data-i18n="ride.speed">Speed</span><span class="num-m" data-m="speed">0.0</span><span class="unit" data-unit="speed">km/h</span></div>
               <div><span class="caption" data-i18n="ride.cadence">Cadence</span><span class="num-m" data-m="cadence">–</span><span class="unit">rpm</span></div>
               <div><span class="caption" data-i18n="ride.heart">Heart</span><span class="num-m" data-m="hr">–</span><span class="unit">bpm</span></div>
               <div class="bar-grade"><span class="caption" data-i18n="ride.grade2">Grade</span><span class="num-m grade" data-m="grade">0.0 %</span></div>
             </div>
             <div class="nearby glass">
-              <h2 data-i18n="ride.nearby">Nearby</h2>
+              <h2 class="nearby-head"><span data-i18n="ride.nearby">Nearby</span><span data-i18n="ride.power">Power</span><span data-i18n="ride.gap">Gap</span></h2>
               <ol id="hud-nearby" class="rider-list"></ol>
               <div id="hud-seats" class="vehicle-view compact" hidden></div>
             </div>
             <canvas id="minimap" class="canvas-minimap glass" aria-label="Map of the route" data-i18n-attr="aria-label:ride.mapOfTheRoute"></canvas>
             <div class="strip glass">
               <canvas id="profile" class="canvas-profile" aria-label="Elevation profile of the lap with all riders" data-i18n-attr="aria-label:ride.elevationProfileOfThe"></canvas>
-              <div class="strip-next"><span class="caption" data-i18n="ride.next">Next</span><strong data-m="next-marker">–</strong><span class="muted" data-m="lap-info" data-i18n="ride.freeRide">Free ride</span><span class="caption" data-i18n="ride.lastSplit">Last split</span><strong data-m="last-split">–</strong></div>
+              <div class="strip-next">
+                <strong data-m="next-marker">–</strong>
+                <span class="muted strip-detail" data-m="lap-info" data-i18n="ride.freeRide">Free ride</span>
+                <span class="caption strip-detail" data-i18n="ride.lastSplit">Last split</span><strong class="strip-detail" data-m="last-split">–</strong>
+              </div>
             </div>
           </div>
 
@@ -1351,7 +1355,7 @@
               <span id="erg-badge" class="erg-badge" hidden>ERG</span>
               <span class="hud-goal route-only" hidden><span class="caption" data-i18n="goals.hud.label">Goal</span> <span data-m="goal"></span></span>
             </div>
-            <div class="training-actions">
+            <div class="training-actions" id="training-actions" hidden>
               <button type="button" id="hud-skip" class="glass" data-i18n="ride.skipBlock">Skip block</button>
               <span class="intensity glass">
                 <button type="button" id="hud-intensity-down" aria-label="Lower intensity" data-i18n-attr="aria-label:ride.lowerIntensity">−</button>
@@ -1361,16 +1365,19 @@
               <button type="button" id="hud-stop" class="glass" data-i18n="ride.stop">Stop</button>
             </div>
             <div class="targets glass">
-              <div><span class="caption" data-i18n="ride.target">Target</span><span class="num-xl" data-m="target">–</span></div>
-              <div class="targets-power"><span class="caption" data-i18n="ride.power">Power</span><span class="num-xl" data-m="power" id="training-power">0</span></div>
-              <div><span class="caption" data-i18n="ride.blockLeft">Block left</span><span class="num-xl" id="workout-block-time">–</span></div>
+              <div id="workout-target-tile"><span class="caption" data-i18n="ride.target">Target</span><span class="metric-value"><span class="num-xl" data-m="target">–</span><span class="unit">W</span></span></div>
+              <div class="targets-power"><span class="caption" data-i18n="ride.power">Power</span><span class="metric-value"><span class="num-xl" data-m="power" id="training-power">0</span><span class="unit">W</span></span></div>
+              <div class="workout-block-tile"><span class="caption" data-i18n="ride.blockLeft">Block left</span><span class="num-xl" id="workout-block-time">–</span></div>
+              <div class="training-idle-metric"><span class="caption" data-i18n="ride.speed">Speed</span><span class="metric-value"><span class="num-m" data-m="speed">0.0</span><span class="unit" data-unit="speed">km/h</span></span></div>
+              <div class="training-idle-metric"><span class="caption" data-i18n="ride.grade2">Grade</span><span class="num-m grade" data-m="grade">0.0 %</span></div>
             </div>
             <div class="band">
               <div class="band-stats">
                 <div><span class="caption" data-i18n="ride.cadence">Cadence</span><span class="num-m" data-m="cadence">–</span></div>
                 <div><span class="caption" data-i18n="ride.heart">Heart</span><span class="num-m" data-m="hr">–</span></div>
                 <div><span class="caption" data-i18n="ride.speed">Speed</span><span class="num-s"><span data-m="speed">0.0</span> <span data-unit="speed">km/h</span></span></div>
-                <div><span class="caption" data-i18n="ride.lastSplit">Last split</span><span class="num-s" data-m="last-split-short">–</span></div>
+                <div><span class="caption" data-i18n="ride.grade2">Grade</span><span class="num-s grade" data-m="grade">0.0 %</span></div>
+                <div class="strip-detail"><span class="caption" data-i18n="ride.lastSplit">Last split</span><span class="num-s" data-m="last-split-short">–</span></div>
               </div>
               <div class="band-chart">
                 <div class="band-labels"><span id="workout-block" data-i18n="ride.startAWorkoutFrom">Start a workout from the menu (M)</span><span id="workout-next" class="muted"></span></div>
@@ -1445,12 +1452,12 @@
               <ol id="race-around" class="group-list around"></ol>
             </div>
             <div class="race-metrics">
-              <div class="glass race-power"><span class="caption" data-i18n="ride.power">Power</span><span class="num-xl" data-m="power">0</span><span class="bar-sub accent"><span data-m="wkg">0.0</span> W/kg</span></div>
+              <div class="glass race-power"><span class="caption" data-i18n="ride.power">Power</span><span class="metric-value"><span class="num-xl" data-m="power">0</span><span class="unit">W</span></span><span class="bar-sub accent"><span data-m="wkg">0.0</span> W/kg</span></div>
               <div class="glass race-grid">
-                <span class="caption" data-i18n="ride.speed">Speed</span><span class="caption" data-i18n="ride.cadence">Cadence</span>
-                <span class="num-m" data-m="speed">0.0</span><span class="num-m" data-m="cadence">–</span>
-                <span class="caption" data-i18n="ride.heart">Heart</span><span class="caption" data-i18n="ride.grade2">Grade</span>
-                <span class="num-m" data-m="hr">–</span><span class="num-m" data-m="grade">0.0 %</span>
+                <div><span class="caption" data-i18n="ride.speed">Speed</span><span class="metric-value"><span class="num-m" data-m="speed">0.0</span><span class="unit" data-unit="speed">km/h</span></span></div>
+                <div><span class="caption" data-i18n="ride.cadence">Cadence</span><span class="metric-value"><span class="num-m" data-m="cadence">–</span><span class="unit">rpm</span></span></div>
+                <div><span class="caption" data-i18n="ride.heart">Heart</span><span class="metric-value"><span class="num-m" data-m="hr">–</span><span class="unit">bpm</span></span></div>
+                <div><span class="caption" data-i18n="ride.grade2">Grade</span><span class="num-m grade" data-m="grade">0.0 %</span></div>
               </div>
             </div>
           </div>
