@@ -60,3 +60,27 @@ gauge. Check those same sight lines against both snow and summer sky.
    Handle those in the renderer. Preserve original art and fonts.
 
 The screenshots and external references stay outside the source tree.
+
+## Review findings
+
+The first pass still cut a row of pairing choices at 1440×900. Moving
+the optional buddy below the devices puts all four modes and the first
+connection action in reach. Changing a live count or the selected route
+now keeps the same buttons mounted. The route title and statistics sit
+together over a dark panel so they remain readable over sea or snow.
+
+A real timed race and a workout with simulated power exposed other
+constraints. Keep the race timeline and group rows in an active race,
+and keep the complete workout chart and controls during intervals.
+Select the closest riders before ordering the short Broadcast list by
+road position. Keep the local rider on a tied start. German at 390×844
+exposed cropped workout controls, and 667×375 showed a collision with
+the lane buttons. Check both orientations and the 1440 px breakpoint
+where Broadcast moves up beside the ride controls.
+
+The review used the Rust server and local browser captures. The menu
+list was also replayed in the map view for rapid comparison at 1440×900,
+1180×820 and 390×844, with selected 2560×1080 views. Test people,
+workout history and power are simulated. Pairing here covers the visible
+choices and settings. Connecting a trainer, real touch targets and glare
+on a mounted screen still need a device check.
