@@ -2,6 +2,9 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 
 import * as THREE from "../public/js/three.js";
+import { resolveBiome } from "../public/js/view3d/biomes/index.js";
+import { roadStyle } from "../public/js/view3d/roadStyle.js";
+import { createStrips } from "../public/js/world/plan/strips.js";
 import { environmentAt, resolvePreset } from "../public/js/world/daylight.js";
 import { createWorldScene } from "../public/js/view3d/scene/worldScene.js";
 import { hazeBand, hazeHeight } from "../public/js/view3d/scene/sky.js";
@@ -83,6 +86,33 @@ test("the shadow box follows the focus", () => {
   const { world } = make();
   world.update(frame({ focus: [500, 30, -200] }));
   assert.ok(Math.abs(world.sun.target.position.x - 500) < 4 && Math.abs(world.sun.target.position.z + 200) < 4);
+});
+
+test("the High sun map stays fixed across a subtexel change in focus height", () => {
+  const { world } = make();
+  world.update(frame({ focus: [0, 0, 0] }));
+  const target = world.sun.target.position.clone();
+  const axis = world.sun.position.clone().sub(target).normalize();
+  world.update(frame({ focus: [0, 0.012, 0] }));
+  const movement = world.sun.target.position.clone().sub(target);
+  assert.ok(movement.cross(axis).length() < 1e-9);
+  assert.equal(world.scene.children.filter((child) => child.isDirectionalLight).length, 1);
+});
+
+test("High keeps the depth and normal shadow offsets under seven centimetres at the road", () => {
+  const { world } = make();
+  const { bias, normalBias, camera } = world.sun.shadow;
+  assert.ok(Math.abs(bias) * (camera.far - camera.near) < 0.07);
+  assert.ok(normalBias < 0.07);
+  world.dispose();
+});
+
+test("a tier change restores the Medium shadow bias", () => {
+  const { world } = make();
+  const fine = world.sun.shadow.normalBias;
+  world.setQuality(qualitySettings("medium"));
+  assert.ok(fine < world.sun.shadow.normalBias);
+  assert.equal(world.sun.shadow.normalBias, 0.35);
 });
 
 test("fog and exposure-free light colours come from the environment", () => {
@@ -321,6 +351,53 @@ test("staged, each new layer's shaders are warmed, and the swap waits for all of
   releases[0]();
   await new Promise((resolve) => setImmediate(resolve));
   assert.notEqual(world.scene.getObjectByName("forest"), forest);
+});
+
+const DETAIL_SURFACES = ["sky", "sea", "terrain", "roads", "rivers"];
+function stagedSurfaces(quality) {
+  const strips = createStrips().build();
+  const roads = { strips, style: roadStyle(resolveBiome("temperate")) };
+  const rivers = { strips, style: { color: [0.22, 0.45, 0.6] } };
+  return createWorldScene({ ground: groundFixture(), roads, rivers }, {
+    settings: qualitySettings(quality), track: createTracker().track, stage: { budgetMs: 0, now: () => 0 },
+  });
+}
+
+test("staged, crossing the world detail threshold warms and replaces the five surface layers", async () => {
+  const world = stagedSurfaces("medium");
+  const original = objectsOf(world, DETAIL_SURFACES);
+  const warm = [];
+  world.setWarm(async (root) => warm.push(root));
+  world.setQuality(qualitySettings("high"), { planFollows: true });
+  world.settleQuality();
+  assert.deepEqual(objectsOf(world, DETAIL_SURFACES), original);
+  for (let i = 0; i < 35; i += 1) world.update(frame());
+  await new Promise((resolve) => setImmediate(resolve));
+  const high = objectsOf(world, DETAIL_SURFACES);
+  for (let i = 0; i < high.length; i += 1) {
+    assert.notEqual(high[i], original[i], DETAIL_SURFACES[i]);
+    assert.ok(warm.includes(high[i]), DETAIL_SURFACES[i]);
+    assert.equal(original[i].parent, null);
+  }
+  world.setQuality(qualitySettings("ultra"));
+  for (let i = 0; i < 35; i += 1) world.update(frame());
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.deepEqual(objectsOf(world, DETAIL_SURFACES), high);
+  world.dispose();
+});
+
+test("a preloaded lower tier retires each detailed surface without leaving it on screen", () => {
+  const world = stagedSurfaces("high");
+  const high = objectsOf(world, DETAIL_SURFACES);
+  const medium = qualitySettings("medium");
+  world.preloadQuality(medium);
+  for (let i = 0; i < 35; i += 1) world.update(frame());
+  assert.ok(world.preloaded(medium));
+  assert.deepEqual(objectsOf(world, DETAIL_SURFACES), high);
+  world.setQuality(medium);
+  for (const object of high) assert.equal(object.parent, null, object.name);
+  assert.ok(!world.rebuilding());
+  world.dispose();
 });
 
 test("staged, a change while a rebuild is under way starts it over with the newest settings", () => {

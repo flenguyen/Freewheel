@@ -11,9 +11,9 @@ import { buildSceneNow } from "../public/js/view3d/worldScene.js";
 import { groundFixture } from "./support/groundFixture.js";
 import { createShadeWindow } from "../public/js/view3d/scene/groundShade.js";
 
-const make = (ground = groundFixture(), tracker = createTracker()) => ({
+const make = (ground = groundFixture(), tracker = createTracker(), settings = qualitySettings("high")) => ({
   tracker,
-  layer: createTerrainLayer(ground, { uniforms: createSharedUniforms(), settings: qualitySettings("high"), track: tracker.track }),
+  layer: createTerrainLayer(ground, { uniforms: createSharedUniforms(), settings, track: tracker.track }),
 });
 const tiles = (layer) => layer.object.children.filter((child) => child.name === "terrain-tile");
 
@@ -70,6 +70,17 @@ test("terrain uses grain and cloud-shadow hooks", () => {
   const { layer } = make(groundFixture());
   const { hooks } = tiles(layer)[0].material.userData;
   assert.ok(hooks.length >= 2);
+});
+
+test("High adds more near ground grain while using the same far ground material", () => {
+  const ground = groundFixture();
+  const medium = make(ground, undefined, qualitySettings("medium")).layer;
+  const high = make(ground).layer;
+  const key = (mesh) => mesh.material.customProgramCacheKey();
+  assert.notEqual(key(tiles(high)[0]), key(tiles(medium)[0]));
+  assert.equal(key(high.object.getObjectByName("terrain-far")), key(medium.object.getObjectByName("terrain-far")));
+  medium.dispose();
+  high.dispose();
 });
 
 test("a route file without a network still gets ground", () => {

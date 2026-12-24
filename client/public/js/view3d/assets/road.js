@@ -71,3 +71,69 @@ export function kindColors(style) {
   colors[ROAD_KIND.gutter] = pavement.map((v) => v * 0.72);
   return colors;
 }
+
+/** World-space surface grain shared across road cells, corner pads and side streets. */
+export function roadDetailHook(wetness, winter, horizon, standard) {
+  const hook = (shader) => {
+    shader.uniforms.uRoadWetness = wetness;
+    if (standard) shader.uniforms.uRoadHorizon = horizon;
+    shader.uniforms.uRoadWinter = { value: Number(winter) };
+    shader.vertexShader = `attribute vec2 aRoadSurface;
+      varying vec2 vRoadWorld, vRoadSurface;
+      ${shader.vertexShader.replace("#include <project_vertex>", ROAD_DETAIL_VERTEX)}`;
+    shader.fragmentShader = `uniform float uRoadWetness, uRoadWinter;
+      uniform vec3 uRoadHorizon;
+      varying vec2 vRoadWorld, vRoadSurface;
+      ${shader.fragmentShader
+        .replace("#include <map_fragment>", "")
+        .replace("#include <color_fragment>", ROAD_DETAIL_FRAGMENT)
+        .replace("#include <roughnessmap_fragment>", "#include <roughnessmap_fragment>\n roughnessFactor = mix(roughnessFactor, 0.26, roadWet);")}`;
+    // Lambert has no view position varying. Keep its textured road for the lighting trial.
+    if (standard) shader.fragmentShader = shader.fragmentShader.replace("#include <opaque_fragment>", ROAD_REFLECTION);
+  };
+  return Object.assign(hook, { key: standard ? "roadDetail" : "roadDetailLambert" });
+}
+
+const ROAD_DETAIL_VERTEX = `#include <project_vertex>
+  vRoadWorld = (modelMatrix * vec4(position, 1.0)).xz;
+  vRoadSurface = aRoadSurface;`; // i18n-ok: GLSL
+
+// All scales read the scene's mipmapped grain atlas. The broad channel uses
+// the same world scale as the ground next to it, while the fine channel shows aggregate.
+const ROAD_DETAIL_FRAGMENT = `#include <color_fragment>
+  float roadKind = vRoadSurface.x;
+  float asphalt = 1.0 - step(0.5, roadKind);
+  float verge = 1.0 - step(0.5, abs(roadKind - ${ROAD_KIND.verge}.0));
+  float bank = 1.0 - step(0.5, abs(roadKind - ${ROAD_KIND.bank}.0));
+  float grit = max(verge, bank);
+  float snow = uRoadWinter * grit;
+  float macro = texture2D(map, vRoadWorld * 0.012).g;
+  // Rotate the middle octave to avoid aligning its repeat with the fine grain.
+  vec2 patches = texture2D(map, mat2(0.078,0.041,-0.041,0.078) * vRoadWorld).rg;
+  // Bend the fine pattern with that slower sample so the road never shows a grid of repeated tiles.
+  float aggregate = texture2D(map, vRoadWorld * 1.45 + patches * 1.4).r - 0.5;
+  float roadShade = mix(0.95, 0.83, asphalt) + (macro - 0.5) * 0.24
+    + (patches.r - 0.5) * mix(0.24, 0.42, grit)
+    + aggregate * mix(mix(0.42, 0.68, grit), 0.23, snow);
+  float shoulder = smoothstep(0.1, 0.88, vRoadSurface.y);
+  roadShade *= 1.0 - shoulder * (0.08 + 0.13 * macro);
+  float roadWet = 0.0;
+  if (uRoadWetness > 0.0) {
+    float pooling = smoothstep(0.31, 0.68, mix(macro, patches.r, 0.72));
+    roadWet = uRoadWetness * mix(0.27, 0.88, pooling) * mix(0.44, 1.0, asphalt) * (1.0 - snow);
+    roadShade *= 1.0 - 0.48 * roadWet;
+  }
+  diffuseColor.rgb *= roadShade;`; // i18n-ok: GLSL
+
+
+// A rain film reflects the horizon at grazing angles. Use the scene sky and
+// the standard material's view-space normal before fog and tone mapping.
+// The wetness uniform is shared across all cells and never changes programs.
+const ROAD_REFLECTION = `
+  if (uRoadWetness > 0.0) {
+    float rim = 1.0 - clamp(dot(normal, normalize(vViewPosition)), 0.0, 1.0);
+    float fresnel = 0.025 + 0.54 * rim * rim * rim;
+    float film = roadWet * smoothstep(0.26, 0.66, patches.g + 0.28 * aggregate);
+    outgoingLight = mix(outgoingLight, uRoadHorizon, asphalt * fresnel * film);
+  }
+  #include <opaque_fragment>`; // i18n-ok: GLSL

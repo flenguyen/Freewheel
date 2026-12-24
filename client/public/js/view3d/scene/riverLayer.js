@@ -16,6 +16,10 @@ const VERTEX = `attribute float aSteep; varying vec2 vUv; varying float vSt; var
   void main(){ vUv = uv; vSt = aSteep; vec4 wp = modelMatrix*vec4(position,1.); vW = wp.xyz; gl_Position = projectionMatrix*viewMatrix*wp; }`; // i18n-ok
 
 const FRAGMENT = `uniform float uTime, uFogDensity, uLight, uAlpha, uIce; uniform vec3 uFogColor, uSunColor, uHorizon, uIceColor; varying vec2 vUv; varying float vSt; varying vec3 vW;
+  #ifdef WATER_DETAIL
+    uniform vec3 uSunDir;
+    uniform float uRain;
+  #endif
   ${NOISE_GLSL}
   void main(){
     float sp = 0.9 + vSt*3.5; float f = vUv.y - uTime*sp*(1.0 - uIce);
@@ -27,7 +31,19 @@ const FRAGMENT = `uniform float uTime, uFogDensity, uLight, uAlpha, uIce; unifor
     col = mix(col, vec3(0.93,0.97,1.0), clamp(vSt*1.6,0.,1.)*smoothstep(0.15,0.65,n2*0.7+n*0.5));
     vec3 V = normalize(cameraPosition - vW); float fres = pow(1.0 - max(V.y, 0.0), 3.0);
     col = mix(col, uHorizon*0.95, clamp(fres*0.85 + 0.12, 0.0, 0.9)*(1.0 - clamp(vSt*1.6,0.,1.)));
-    col += uSunColor*pow(n2,10.0)*1.2;
+    #ifdef WATER_DETAIL
+      // The same flowing noise breaks up the reflection. Distant glints fade with the ripple footprint.
+      float nearRipples = 1.0 - smoothstep(0.15,0.65,length(fwidth(vUv*vec2(13.0,8.0))));
+      vec2 slope = (vec2(n,n2)-0.5)*(0.22 + 0.18*uRain)*nearRipples;
+      vec3 normal = normalize(vec3(slope.x,1.0,slope.y));
+      vec3 reflected = reflect(-V,normal);
+      float sun = clamp(dot(reflected,uSunDir),0.0,1.0);
+      float wash = smoothstep(0.58,0.95,n*0.35+n2*0.65)*nearRipples;
+      col = mix(col,vec3(0.84,0.94,1.0),wash*min(0.85, edge*0.38+vSt));
+      col += uSunColor*pow(sun,96.0)*nearRipples*(1.4-uRain);
+    #else
+      col += uSunColor*pow(n2,10.0)*1.2;
+    #endif
     col = mix(col, uIceColor*(0.92 + 0.08*n), uIce);
     col *= uLight;
     float d = length(cameraPosition - vW); float fog = 1.0 - exp(-uFogDensity*uFogDensity*d*d);
@@ -63,9 +79,9 @@ function iceGeometry(ice, style) {
 /**
  * @param {{strips: import("../../world/plan/riverStrips.js").RiverStrips, bridges?: {boxes: Float32Array, colors: Float32Array} | null,
  *   style: {color: number[], alpha?: number, ice?: {color: number[], crack?: number[]} | null}}} rivers
- * @param {{uniforms: {time: {value: number}}, track: import("./tracker.js").Tracker["track"]}} options
+ * @param {{uniforms: {time: {value: number}}, track: import("./tracker.js").Tracker["track"], settings?: import("../quality.js").QualitySettings}} options
  */
-export function createRiverLayer(rivers, { uniforms, track }) {
+export function createRiverLayer(rivers, { uniforms, track, settings }) {
   const { own, disposeAll } = createOwner(track);
   const group = new THREE.Group();
   group.name = "rivers";
@@ -82,8 +98,14 @@ export function createRiverLayer(rivers, { uniforms, track }) {
     uHorizon: { value: new THREE.Color() },
     uIceColor: { value: new THREE.Color().setRGB(...style.color) },
   };
+  const detailed = settings?.worldDetail && !frozen;
+  if (detailed) {
+    shader.uSunDir = { value: new THREE.Vector3() };
+    shader.uRain = { value: 0 };
+  }
   if (rivers.strips.indices.length > 0) {
-    const material = own(new THREE.ShaderMaterial({ uniforms: shader, vertexShader: VERTEX, fragmentShader: FRAGMENT, side: THREE.DoubleSide, transparent: !frozen, depthWrite: frozen }));
+    const defines = detailed ? { WATER_DETAIL: 1 } : {};
+    const material = own(new THREE.ShaderMaterial({ defines, uniforms: shader, vertexShader: VERTEX, fragmentShader: FRAGMENT, side: THREE.DoubleSide, transparent: !frozen, depthWrite: frozen }));
     const water = new THREE.Mesh(own(ribbonGeometry(rivers.strips)), material);
     water.name = "river-water";
     water.renderOrder = 1;
@@ -110,6 +132,10 @@ export function createRiverLayer(rivers, { uniforms, track }) {
       shader.uLight.value = seaLight(env);
       shader.uSunColor.value.setRGB(...env.sunColor).multiplyScalar(env.night ? 0.3 : 1);
       shader.uHorizon.value.setRGB(...env.skyHorizon);
+      if (detailed) {
+        shader.uSunDir.value.fromArray(env.night ? env.moon : env.sun);
+        shader.uRain.value = env.snowing ? 0 : env.precipitation ?? 0;
+      }
     },
     dispose() {
       group.clear();

@@ -14,6 +14,7 @@
  * The assets face +x; a rider's `forward` is turned into a yaw (and a pitch for the road's slope) here.
  */
 import * as THREE from "../../three.js";
+import { BIKE_CONTACTS } from "../../world/roads.js";
 import { createCyclist } from "../assets/riders/cyclist.js";
 import { createClassicCyclist } from "../assets/riders/classicCyclist.js";
 import { bakeCheapRiders } from "../assets/riders/cheapRider.js";
@@ -47,6 +48,30 @@ const BLOB_LENGTH = 1.8;
 const BLOB_WIDTH = 0.5;
 const BLOB_LIFT = 0.03;
 const BLOB_CAPACITY = 1024;
+/** Metres: a soft shadow immediately at each tyre, visible only near the camera. */
+const CONTACT_REACH = 36;
+const CONTACT_LENGTH = 0.56;
+const CONTACT_WIDTH = 0.29;
+const CONTACT_LIFT = 0.016;
+const CONTACT_CAPACITY = 128;
+
+/** A small radial mask, fully clear at the edge of the contact patch. */
+function contactTexture() {
+  const size = 32;
+  const data = new Uint8Array(size * size * 4);
+  for (let y = 0; y < size; y += 1) {
+    for (let x = 0; x < size; x += 1) {
+      const dx = 2 * x / (size - 1) - 1;
+      const dy = 2 * y / (size - 1) - 1;
+      const coverage = Math.max(0, 1 - dx * dx - dy * dy);
+      data[(y * size + x) * 4 + 3] = Math.round(255 * coverage * coverage);
+    }
+  }
+  const texture = new THREE.DataTexture(data, size, size);
+  texture.magFilter = texture.minFilter = THREE.LinearFilter;
+  texture.needsUpdate = true;
+  return texture;
+}
 
 const hexOf = (tint) => `#${new THREE.Color().setRGB(tint[0], tint[1], tint[2], THREE.LinearSRGBColorSpace).getHexString()}`;
 
@@ -109,6 +134,19 @@ export function createRiderLayer({ settings, uniforms, track }) {
   Object.assign(blobs, { name: "rider-blobs", frustumCulled: false, count: 0 });
   if (!casts) object.add(blobs);
 
+  let contacts = null;
+  if (settings.worldDetail && casts) {
+    const geometry = own(new THREE.PlaneGeometry().rotateX(-Math.PI / 2));
+    const material = own(new THREE.MeshBasicMaterial({
+      map: own(contactTexture()), color: 0x000000, transparent: true, opacity: 0.55,
+      depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2,
+    }));
+    contacts = own(new THREE.InstancedMesh(geometry, material, CONTACT_CAPACITY));
+    contacts.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    Object.assign(contacts, { name: "rider-wheel-contact", frustumCulled: false, count: 0 });
+    object.add(contacts);
+  }
+
   /** @type {Map<number, object>} cyclists in the scene by rider id; @type {Map<number, object>} the free list, oldest first */
   const active = new Map();
   const free = new Map();
@@ -120,6 +158,7 @@ export function createRiderLayer({ settings, uniforms, track }) {
   const direction = new THREE.Vector3();
   const scale = new THREE.Vector3(1, 1, 1);
   const blobScale = new THREE.Vector3(BLOB_LENGTH, 1, BLOB_WIDTH);
+  const contactScale = contacts ? new THREE.Vector3() : null;
   const position = new THREE.Vector3();
   const matrix = new THREE.Matrix4();
   const rigA = new THREE.Vector3();
@@ -388,7 +427,7 @@ export function createRiderLayer({ settings, uniforms, track }) {
   };
 
   /** Moves, spins and seats one vehicle; the riders in it are posed on its pedals and grips. */
-  const drawVehicle = (entry, frame) => {
+  const drawVehicle = (entry, frame, away) => {
     const record = acquireVehicle(entry);
     const { vehicle } = record;
     record.drawn = true;
@@ -434,6 +473,30 @@ export function createRiderLayer({ settings, uniforms, track }) {
     }
     const hubs = entry.layout.wheels.map((hub) => hub[2]);
     addBlob(entry, Math.max(...hubs) - Math.min(...hubs) + VEHICLE_BLOB_MARGIN * 2, VEHICLE_BLOB_WIDTH[entry.kind] ?? BLOB_WIDTH);
+    if (contacts && away <= CONTACT_REACH) {
+      orient(quaternion, entry.forward);
+      for (const [across, , backward] of entry.layout.wheels) {
+        addContact(entry.position, -backward, across, entry.kind === "beer_bike" ? 1.5 : 1);
+      }
+    }
+  };
+
+  // The bike follows a chord through its two contact heights (bikeOnRoad). Its lean must not roll the patches.
+  const addContact = (origin, along, across, width = 1) => {
+    if (contacts.count >= CONTACT_CAPACITY) return;
+    position.set(along, CONTACT_LIFT, across).applyQuaternion(quaternion);
+    position.x += origin[0];
+    position.y += origin[1];
+    position.z += origin[2];
+    contactScale.set(CONTACT_LENGTH, 1, CONTACT_WIDTH * width);
+    contacts.setMatrixAt(contacts.count, matrix.compose(position, quaternion, contactScale));
+    contacts.count += 1;
+  };
+  const addRiderContacts = (rider, away) => {
+    if (!contacts || away > CONTACT_REACH || rider.ghost) return;
+    orient(quaternion, rider.forward);
+    addContact(rider.position, -(rider.classic ? 0.5 : BIKE_CONTACTS.rear), 0);
+    addContact(rider.position, rider.classic ? 0.5 : BIKE_CONTACTS.front, 0);
   };
 
   let blobCount = 0;
@@ -500,6 +563,7 @@ export function createRiderLayer({ settings, uniforms, track }) {
 
       for (const record of active.values()) record.drawn = false;
       blobCount = 0;
+      if (contacts) contacts.count = 0;
       for (const { rider, away } of [...full, ...ghosts]) {
         const record = acquire(rider);
         record.away = rider.me ? -1 : away;
@@ -513,6 +577,7 @@ export function createRiderLayer({ settings, uniforms, track }) {
         cyclist.setLights(night);
         cyclist.ride(frame.dt, { cadence: rider.cadence, speed: rider.speed, grade: rider.grade, power: rider.power ?? 0, t: frame.t, near: true, heading: cyclist.trailer ? Math.atan2(-rider.forward[2], rider.forward[0]) : undefined, lean: rider.lean ?? 0 });
         addBlob(rider);
+        addRiderContacts(rider, away);
       }
       // The nearest cheap riders are the next to turn full: one of them gets its cyclist made ahead, one a frame.
       const next = fullBudget > 0 ? far.slice(0, PREPARE_AHEAD).find(({ rider }) => !active.has(poolKey(rider)) && !free.has(poolKey(rider))) : null;
@@ -527,7 +592,8 @@ export function createRiderLayer({ settings, uniforms, track }) {
       for (const record of seated.values()) record.drawn = false;
       heads.clear();
       for (const entry of frame.vehicles ?? []) {
-        if (entry.seats.some((seat) => seat?.me) || distance(entry) <= reach) drawVehicle(entry, frame);
+        const away = distance(entry);
+        if (entry.seats.some((seat) => seat?.me) || away <= reach) drawVehicle(entry, frame, away);
       }
       for (const record of [...seated.values()]) {
         if (record.drawn) continue;
@@ -541,16 +607,22 @@ export function createRiderLayer({ settings, uniforms, track }) {
       }
 
       cheap.set(
-        far.map(({ rider }) => {
+        far.map(({ rider, away }) => {
           position.fromArray(rider.position);
           orient(quaternion, rider.forward, rider.lean ?? 0);
           const pose = new THREE.Matrix4().compose(position, quaternion, scale);
           addBlob(rider);
+          addRiderContacts(rider, away);
           return { matrix: pose, crank: rider.cadence > 0 ? frame.t * (rider.cadence / 60) * Math.PI * 2 + crankPhase(rider.id) : 0, tint: rider.tint };
         }),
       );
       blobs.count = blobCount;
       blobs.instanceMatrix.needsUpdate = true;
+      if (contacts?.count) {
+        contacts.instanceMatrix.clearUpdateRanges();
+        contacts.instanceMatrix.addUpdateRange(0, contacts.count * 16);
+        contacts.instanceMatrix.needsUpdate = true;
+      }
       counts.full = full.length;
       counts.cheap = far.length;
       counts.ghosts = ghosts.length;
