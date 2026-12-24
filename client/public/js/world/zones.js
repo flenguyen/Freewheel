@@ -8,7 +8,7 @@
  */
 import { seededRandom } from "./noise.js";
 
-const KNOWN = new Set(["village", "river", "forest", "cliff"]);
+const KNOWN = new Set(["village", "city", "river", "forest", "cliff", "lookout"]);
 
 /** Stretches the road must keep free of other features (start, climb, sprint). */
 function reservedStretches(route) {
@@ -56,7 +56,7 @@ function pickStretch(route, length, taken, random, candidates = 40) {
 }
 
 /**
- * @returns {{villages: {from: number, to: number}[], rivers: {at: number}[], forests: {from: number, to: number}[], cliffs: {from: number, to: number}[]}}
+ * @returns {{villages: {from: number, to: number}[], rivers: {at: number}[], forests: {from: number, to: number}[], cliffs: {from: number, to: number}[], cities?: {from: number, to: number}[], lookouts?: {at: number}[]}}
  */
 export function resolveZones(route) {
   const zones = { villages: [], rivers: [], forests: [], cliffs: [] };
@@ -70,12 +70,15 @@ export function resolveZones(route) {
   // A road of a network carries exactly its zones, even none.
   if (valid.length > 0 || route.explicitZones) {
     for (const zone of valid) {
-      if (zone.type === "river") {
+      if (zone.type === "lookout") {
+        if (Number.isFinite(zone.at) && zone.at >= 0 && zone.at < route.length) (zones.lookouts ??= []).push({ at: zone.at });
+      } else if (zone.type === "river") {
         const at = Number(zone.at);
         if (Number.isFinite(at) && at >= 0 && at < route.length) zones.rivers.push({ at });
       } else {
         const range = clampRange(zone);
-        if (range) zones[{ village: "villages", forest: "forests", cliff: "cliffs" }[zone.type]].push(range);
+        if (range && zone.type === "city") (zones.cities ??= []).push(range);
+        else if (range) zones[{ village: "villages", forest: "forests", cliff: "cliffs" }[zone.type]].push(range);
       }
     }
     return zones;

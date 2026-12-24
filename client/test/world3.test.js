@@ -8,7 +8,7 @@ import { GYM_SIGN } from "../public/js/world/venues.js";
 import { Occupancy, roadsideFurniture } from "../public/js/view3d/features.js";
 import { BRIDGE_HALF_LENGTH, RIVER, buildRiverPath } from "../public/js/world/rivers.js";
 import { inStretch, resolveZones } from "../public/js/world/zones.js";
-import { buildWorld, sharedStretches } from "../public/js/view3d/world.js";
+import { buildWorld, lookoutClearings, sharedStretches } from "../public/js/view3d/world.js";
 import { JUNCTION_BANK_CLEAR, JUNCTION_BANK_FADE, VERGE, junctionBankAt, junctionClearings, mapSeed, roadFrame, roadHalfWidth, terrainModel } from "../public/js/world/roads.js";
 import { squareRoute } from "./helpers.js";
 
@@ -846,4 +846,13 @@ test("the town crossing beyond Hilltop Café has a row of white bars across the 
     if (Math.hypot(dx, dz) < 4) bars.push(dx * right[0] + dz * right[2]);
   }
   assert.ok(bars.length >= 6 && Math.min(...bars) < -2 && Math.max(...bars) > 2);
+});
+
+test("a lookout reserves a clearing beside the road only at a valid distance", () => {
+  const road = squareRoute();
+  road.zones = [{ type: "lookout", at: 150 }, { type: "lookout", at: -1 }, { type: "lookout", at: road.length }];
+  const clearings = lookoutClearings(road, resolveZones(road));
+  assert.equal(clearings.length, 1);
+  const [{ x, z, radius }] = clearings;
+  assert.ok(Math.abs(x - 150) < 1 && z > 0 && radius > z, "the opening reaches the edge of the road on the right");
 });
