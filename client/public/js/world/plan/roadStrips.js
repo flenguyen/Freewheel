@@ -26,10 +26,10 @@ const tile = (along, across) => [along / TILE, across / TILE];
  * paved gutter up to the kerb instead of a gravel verge), "mouth" (the asphalt of a side street) or null (countryside).
  * @param {import("../../route/geometry.js").RouteGeometry} route
  * @param {{step?: number, markingStep?: number, lift?: number, skip?: (d: number) => boolean,
- *   outsideBend?: (x: number, z: number, radius: number) => boolean, paintAt?: (x: number, z: number) => boolean, bankAt?: ((x: number, z: number) => number) | null, bank?: {height: number} | null, rut?: {width: number} | null, townEdge?: ((x: number, z: number) => "kerb"|"mouth"|null) | null}} [options]
+ *   asphaltShade?: (d: number) => number, outsideBend?: (x: number, z: number, radius: number) => boolean, paintAt?: (x: number, z: number) => boolean, bankAt?: ((x: number, z: number) => number) | null, bank?: {height: number} | null, rut?: {width: number} | null, townEdge?: ((x: number, z: number) => "kerb"|"mouth"|null) | null}} [options]
  * @returns {import("./strips.js").Strips}
  */
-export function roadStrips(route, { step = 4, markingStep = 3, lift = ROAD_LIFT.ridden, skip = () => false, bankAt = null, paintAt = bankAt, outsideBend = null, bank = null, rut = null, townEdge = null } = {}) {
+export function roadStrips(route, { step = 4, markingStep = 3, lift = ROAD_LIFT.ridden, skip = () => false, bankAt = null, paintAt = bankAt, outsideBend = null, bank = null, rut = null, townEdge = null, asphaltShade = () => 1 } = {}) {
   const strips = createStrips();
   const half = roadHalfWidth(route.lanes);
   const laneEdge = (route.lanes * LANE_WIDTH) / 2;
@@ -52,7 +52,7 @@ export function roadStrips(route, { step = 4, markingStep = 3, lift = ROAD_LIFT.
     const f1 = roadFrame(route, d1);
     strips.quad([edgeAt(f0, -half), edgeAt(f0, half), edgeAt(f1, half), edgeAt(f1, -half)], {
       kind: ROAD_KIND.asphalt,
-      shade,
+      shade: shade * asphaltShade(start),
       uv: [tile(d0, -half), tile(d0, half), tile(d1, half), tile(d1, -half)],
     });
     // Gravel verge on both sides, sloping into the grass; in winter a raised snow shoulder closing into a ploughed bank.

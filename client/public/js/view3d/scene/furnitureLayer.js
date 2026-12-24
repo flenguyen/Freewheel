@@ -6,7 +6,7 @@
  */
 import * as THREE from "../../three.js";
 import { addHook, cloudShadows, heightFog } from "../assets/materials.js";
-import { box, colour, cylinder, merge, taper } from "../assets/geom.js";
+import { box, colour, cylinder, merge, rod, taper } from "../assets/geom.js";
 import { createFaceMaterial, flammeRougeParts, villageSignParts, warningSignParts } from "../assets/props/roadSigns.js";
 import { shadowReach } from "../quality.js";
 import { createNearShadows } from "./nearShadows.js";
@@ -99,6 +99,29 @@ export function createFurnitureLayer(world, { biome, settings, uniforms, track }
         cylinder(0.044, 0.057, 0.05, 8, black, 0, 0.98),
         cylinder(0.085, 0.085, 0.029, 8, black, 0, 0.015),
       ]);
+    } else if (kind === "cutting") {
+      const concrete = colour("#91928a");
+      const mesh = colour("#68777a");
+      const wire = [];
+      // Diagonal mesh wires inside a panel stretched to the four-metre
+      // roadside span. Clip their ends inside each panel's frame.
+      const diagonal = 0.40;
+      for (let x = -0.5 - diagonal; x < 0.5; x += 0.06) {
+        const a = Math.max(-0.5, x);
+        const b = Math.min(0.5, x + diagonal);
+        if (b - a < 0.001) continue;
+        const low = 0.83 + (a - x) / diagonal * 1.54;
+        const high = 0.83 + (b - x) / diagonal * 1.54;
+        wire.push(rod([a, low, 0], [b, high, 0], 0.005, mesh, 3, true));
+        wire.push(rod([a, 3.2 - low, 0], [b, 3.2 - high, 0], 0.005, mesh, 3, true));
+      }
+      beams = merge([
+        box(1, 0.73, 0.35, concrete, 0, 0.37, 0),
+        box(1, 0.11, 0.28, concrete, 0, 0.77, 0),
+        box(1, 0.034, 0.045, mesh, 0, 2.38, 0),
+        ...wire,
+      ]);
+      posts = merge([box(0.05, 1.56, 0.056, mesh, 0, 1.60, 0)]);
     } else if (kind === "galvanized") {
       beams = merge([
         box(1, 0.30, 0.035, grey, 0, 0.66, 0),

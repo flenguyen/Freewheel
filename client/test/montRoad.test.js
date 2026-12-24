@@ -25,10 +25,21 @@ const quadsNear = (point, kind, radius) => {
   return found;
 };
 
-test("the mountain centre paint has two separate continuous yellow lines", () => {
-  const centers = quadsNear(point(1502, 0), ROAD_KIND.yellow, 0.5);
+test("the uphill carriageway has two separate yellow lines at its left margin", () => {
+  const centers = quadsNear(point(1502, -3.35), ROAD_KIND.yellow, 0.25);
   assert.equal(centers.length, 2);
-  assert.ok(Math.hypot(centers[0][0] - centers[1][0], centers[0][1] - centers[1][1]) > 0.20);
+  const gap = Math.hypot(centers[0][0] - centers[1][0], centers[0][1] - centers[1][1]);
+  assert.ok(gap >= 0.16 && gap <= 0.25);
+  assert.equal(quadsNear(point(1502, 0), ROAD_KIND.yellow, 0.5).length, 0);
+});
+
+test("the climb has a continuous white divider and no white shoulder lines", () => {
+  for (const distance of [602, 998, 1502, 1834, 2110]) {
+    assert.equal(quadsNear(point(distance, 0), ROAD_KIND.marking, 0.5).length, 1);
+    for (const side of [-1, 1]) {
+      assert.equal(quadsNear(point(distance, side * 3.25), ROAD_KIND.edge, 0.45).length, 0);
+    }
+  }
 });
 
 test("the viewpoint terrace and its railing are on the rider's left", () => {

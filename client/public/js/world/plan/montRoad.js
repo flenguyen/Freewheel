@@ -11,6 +11,7 @@ import { createStrips, mergeStrips } from "./strips.js";
 const STEP = 4;
 const KERB = 0.14;
 const MOUNTAIN = [575, 4052];
+const ASCENT = [575, 2230];
 const HAIRPIN = [12023, 12088];
 const LOOKOUT = [
   [1810, 3.7, 3.7], [1830, 24, 29], [1836, 24, 32], [1868, 25, 32],
@@ -23,6 +24,7 @@ const WALK_WIDTH = 1.95;
 
 const between = (distance, [from, to]) => distance >= from && distance < to;
 const onMountain = (distance) => between(distance, MOUNTAIN);
+const onAscent = (distance) => between(distance, ASCENT);
 const nearCrossing = (distance, margin) => CROSSINGS.some((at) => Math.abs(distance - at) < margin);
 
 function lookoutWidths(distance) {
@@ -146,8 +148,8 @@ export function montRoad(route, terrain, { drawnHeight = terrain.height } = {}) 
     quad([at(a, x0, rise), at(a, y0, outerRise), at(b, y1, outerRise), at(b, x1, rise)], kind, shade);
   const paint = (a, b, left, right, kind = ROAD_KIND.edge, shade = 0.86) =>
     band(a, b, left, right, left, right, kind, { rise: ROAD_LIFT.marking, shade });
-  const kerb = (a, b, side, offset, end = offset) =>
-    quad([at(a, offset), at(b, end), at(b, end, KERB), at(a, offset, KERB)], ROAD_KIND.gutter, 1, a.right.map((v) => -side * v));
+  const kerb = (a, b, side, offset, end = offset, height = KERB) =>
+    quad([at(a, offset), at(b, end), at(b, end, height), at(a, offset, height)], ROAD_KIND.gutter, 1, a.right.map((v) => -side * v));
 
   for (let d = 0; d < route.length; d += STEP) {
     const end = Math.min(route.length, d + STEP);
@@ -155,16 +157,34 @@ export function montRoad(route, terrain, { drawnHeight = terrain.height } = {}) 
     const a = frame(d);
     const b = frame(end);
     const mountain = onMountain(mid);
-    const opening = between(mid, [1810, 1972]);
-    if (mountain && !opening) {
-      // White edge lines leave a narrow paved shoulder on the climb.
+    if (onAscent(mid)) {
+      // The two yellow lines mark the centre of the complete road. The
+      // virtual race follows its uphill carriageway and paved shoulder.
+      const wear = d % 28 === 0 ? 0.76 : 0.93;
+      paint(a, b, -3.49, -3.40, ROAD_KIND.yellow, wear);
+      paint(a, b, -3.30, -3.21, ROAD_KIND.yellow, wear);
+      paint(a, b, -0.07, 0.07, ROAD_KIND.marking, 1);
+      const kerbAt = half + 0.23;
+      band(a, b, half, kerbAt, half, kerbAt, ROAD_KIND.asphalt, { shade: 0.67 });
+      kerb(a, b, 1, kerbAt, kerbAt, 0.065);
+      band(a, b, kerbAt, kerbAt + 0.17, kerbAt, kerbAt + 0.17, ROAD_KIND.gutter, { rise: 0.065, shade: 0.75 });
+      // Tar seams around repaired patches on the shoulder of the upper climb.
+      if (between(mid, [1420, 1990])) {
+        const seam = (distance, n) => 0.30 + 0.59 * n + 0.06 * Math.sin(distance * 0.07 + n * 5);
+        for (let n = 0; n < 5; n++) {
+          if ((Math.floor(mid / 54) + n * 2) % 7 === 0) continue;
+          const x = seam(d, n);
+          const y = seam(end, n);
+          const wide = n % 2 === 0 ? 0.047 : 0.08;
+          band(a, b, x, x + wide, y, y + wide, ROAD_KIND.asphalt, { rise: 0.008, shade: 0.37 });
+        }
+      }
+    } else if (mountain) {
       paint(a, b, -3.3, -3.19);
-      paint(a, b, 3.19, 3.3);
-    } else if (opening) {
       paint(a, b, 3.19, 3.3);
     }
 
-    if (!nearCrossing(mid, 9) && !between(mid, HAIRPIN)) {
+    if (!onAscent(mid) && !nearCrossing(mid, 9) && !between(mid, HAIRPIN)) {
       if (ONE_WAY.some((span) => between(mid, span))) {
         if (d % 12 === 0) {
           const lanes = between(mid, [298, 486]) || between(mid, [4052, 5037]) || between(mid, [11050, 11213]) ? [-1.18, 1.18] : between(mid, [5037, 5608]) ? [] : [0];
@@ -224,15 +244,19 @@ export function montRoad(route, terrain, { drawnHeight = terrain.height } = {}) 
     }
   }
 
-  // The exposed bends get galvanized beams. Keep the lookout access open.
-  for (const [from, to, side, offset] of [
-    [635, 798, -1, 4.8], [872, 1038, 1, 4.8], [1320, 1440, 1, 4.8], [1660, 1784, -1, 5.1],
-    [1974, 2110, -1, 5.1], [2204, 2310, 1, 4.8], [2570, 2840, -1, 4.8], [3370, 3660, 1, 4.8],
+  // One continuous rail at the exposed right verge and a rockfall screen
+  // over the concrete wall through the upper road cutting.
+  for (const [from, to, side, offset, kind] of [
+    [950, 1410, 1, 4.7, "galvanized"],
+    [1904, 2036, 1, 4.05, "cutting"],
+    [2050, 2310, 1, 4.7, "galvanized"],
+    [2570, 2840, -1, 4.8, "galvanized"],
+    [3370, 3660, 1, 4.8, "galvanized"],
   ]) {
     for (let d = from; d < to; d += STEP) {
       const a = at(frame(d), side * offset, -0.08);
       const b = at(frame(Math.min(to, d + STEP)), side * offset, -0.08);
-      rails.push({ a, b, kind: "galvanized" });
+      rails.push({ a, b, kind });
     }
   }
 
@@ -247,5 +271,5 @@ export function montRoad(route, terrain, { drawnHeight = terrain.height } = {}) 
   }
 
   mappedStreets(streets, route, terrain, drawnHeight, quad);
-  return { strips: mergeStrips([roadStrips(route, { paintAt: () => false }), strips.build()]), furniture: { rails, lamps } };
+  return { strips: mergeStrips([roadStrips(route, { paintAt: () => false, asphaltShade: (d) => onAscent(d) ? 0.69 : 1 }), strips.build()]), furniture: { rails, lamps } };
 }
