@@ -7184,17 +7184,33 @@ body.working-out #paddles {
   .layout-cockpit .canvas-upcoming { height: 24px; }
   .layout-cockpit .upcoming-label { font-size: 11px; }
 
+  .ride[data-layout="broadcast"] .hud:has(#sim-stepper:not([hidden])) .bar {
+    top: 72px;
+  }
+
   .ride[data-layout="broadcast"] :is(.canvas-minimap, .nearby) {
-    top: calc(var(--gap) + var(--hud-row) + var(--hud-row-gap) + 66px);
+    top: calc(var(--gap) + var(--hud-row) + var(--hud-row-gap) + 96px);
   }
 
   .ride[data-layout="broadcast"] .canvas-minimap {
+    right: calc(2 * var(--gap) + 56px);
     width: 96px;
     height: 72px;
   }
 
-  .ride[data-layout="broadcast"] .nearby { width: min(216px, 35%); }
+  .ride[data-layout="broadcast"] .nearby {
+    left: calc(2 * var(--gap) + 56px);
+    width: min(202px, 33%);
+    padding-block: 6px 4px;
+  }
+
+  .ride[data-layout="broadcast"] .nearby :is(.rider, .nearby-head) { font-size: 11px; }
   .ride[data-layout="broadcast"] .nearby .rider:nth-child(n + 3 of .rider:not(.me)) { display: none; }
+
+  .ride[data-layout="broadcast"] .hud-notices {
+    left: calc(2 * var(--gap) + 64px + min(202px, 33%));
+    right: calc(2 * var(--gap) + 160px);
+  }
 
   .ride[data-layout="broadcast"] .hud-gear {
     top: auto;
