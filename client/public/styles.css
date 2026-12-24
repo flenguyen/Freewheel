@@ -7032,6 +7032,13 @@ body.working-out #paddles {
   }
 }
 
+/* Keep a margin between the Broadcast metrics and the actions when they share a row. */
+@media (min-width: 1440px) and (min-height: 501px) {
+  .ride[data-layout="broadcast"] .bar {
+    left: calc(50% - clamp(0px, (1600px - 100vw) / 2.8, 56px));
+  }
+}
+
 /* Keep the instruments and route guidance on the edges in compact layouts. */
 @media (max-width: 1100px) and (min-height: 501px) {
   .layout-cockpit .cluster { bottom: 92px; }
@@ -7117,6 +7124,33 @@ body.working-out #paddles {
     max-width: none;
     justify-self: start;
     font-size: 12px;
+  }
+
+  .training-actions { gap: 6px; }
+
+  .training-actions > button {
+    min-width: 44px;
+    padding-inline: 8px;
+    font-size: 14px;
+    line-height: 1.2;
+    white-space: normal;
+  }
+
+  .training-actions .intensity {
+    flex: none;
+    gap: 0;
+    padding-inline: 2px;
+  }
+
+  .training-actions .intensity button {
+    width: 44px;
+    height: 42px;
+  }
+
+  .training-actions .intensity output {
+    min-width: 38px;
+    font-size: 13px;
+    white-space: nowrap;
   }
 
   .band { grid-template-rows: auto minmax(0, 1fr); }
