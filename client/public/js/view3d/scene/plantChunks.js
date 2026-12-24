@@ -75,6 +75,7 @@ function setInstance(array, n, data, i) {
  * @param {string} options.season
  * @param {boolean} options.detail trims leaf cards (low graphics)
  * @param {boolean} [options.varyTrees] match tree tints to the distant atlas
+ * @param {number} [options.cell] side of an independently culled batch, in metres
  * @param {boolean} options.leafShadows whether leaf cards cast shadows
  * @param {{near: number, far: number}} options.reach metres; `far` 0 draws no far parts
  * @param {object} options.uniforms shared shader uniforms
@@ -86,7 +87,7 @@ function setInstance(array, n, data, i) {
  * @param {number} [options.shadowReach] metres around the shadow box's centre the plants cast from, one copy per part
  *   for all chunks (nearShadows.js); without it every near part casts from its chunk
  */
-export function createPlantChunks(items, { assets, season, detail, varyTrees = false, leafShadows, reach, uniforms, own, name = "plants", impostorKinds = new Set(), switchFor, band = 0, shadowReach }) {
+export function createPlantChunks(items, { assets, season, detail, varyTrees = false, leafShadows, reach, uniforms, own, name = "plants", impostorKinds = new Set(), switchFor, band = 0, shadowReach, cell = CHUNK_SIZE }) {
   const object = new THREE.Group();
   object.name = name;
   /** @type {PlantChunk[]} */
@@ -149,7 +150,7 @@ export function createPlantChunks(items, { assets, season, detail, varyTrees = f
     }
     const cells = new Map();
     for (let i = 0; i < total; i += 1) {
-      const key = `${Math.floor(data[i * STRIDE] / CHUNK_SIZE)},${Math.floor(data[i * STRIDE + 2] / CHUNK_SIZE)}`;
+      const key = `${Math.floor(data[i * STRIDE] / cell)},${Math.floor(data[i * STRIDE + 2] / cell)}`;
       const list = cells.get(key);
       if (list) list.push(i);
       else cells.set(key, [i]);

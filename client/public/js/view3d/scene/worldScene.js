@@ -175,7 +175,13 @@ export function createWorldScene(world, { settings, track, stage = false }) {
   /** The last board posters (`{atlas, slotOf, slotCount}`) and goal canvas, sent again to a rebuilt layer. */
   let boardPosters = null;
   let goalPosters = null;
-  const plants = () => ({ settings: current, season, uniforms, track });
+  const plants = () => {
+    // Both sides of the model-to-atlas fade must use the same switch distance.
+    const settings = plan?.treeSwitch < current.impostors.near
+      ? { ...current, impostors: { ...current.impostors, near: plan.treeSwitch } }
+      : current;
+    return { settings, season, uniforms, track };
+  };
   /** How bakes are made, and whether the device cannot. */
   let baker = null;
   let bakeUnavailable = false;

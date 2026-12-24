@@ -7,6 +7,9 @@ import { buildWorld } from "../public/js/view3d/world.js";
 import { sceneOf } from "../public/js/view3d/worldScene.js";
 import { createWorldScene } from "../public/js/view3d/scene/worldScene.js";
 import { qualitySettings } from "../public/js/view3d/quality.js";
+import { createForestLayer } from "../public/js/view3d/scene/forestLayer.js";
+import { createRoadsideLayer } from "../public/js/view3d/scene/roadsideLayer.js";
+import { createSharedUniforms } from "../public/js/view3d/assets/materials.js";
 import { createTracker } from "../public/js/view3d/scene/tracker.js";
 import { heightSampler } from "../public/js/view3d/scene/grassField.js";
 import { roadFrame } from "../public/js/world/roads.js";
@@ -106,4 +109,16 @@ test("street trees stay narrow enough to leave sky above the riding lane", () =>
     const nearest = world.terrain.roadAt(trees[i], trees[i + 2]);
     if (nearest && nearest.gap < 22) assert.ok(trees[i + 4] <= 1.66);
   }
+});
+
+test("the dense mountain forest and undergrowth can be culled in short sections", () => {
+  const tracker = createTracker();
+  const opts = { settings: qualitySettings("high"), track: tracker.track, uniforms: createSharedUniforms() };
+  for (const make of [createForestLayer, createRoadsideLayer]) {
+    const plants = make(world.plan, opts);
+    const span = Math.max(...plants.chunks.map((c) => Math.max(c.x1 - c.x0, c.z1 - c.z0)));
+    plants.dispose();
+    assert.ok(span > 0 && span <= 120, "plant batch spans " + span + " m");
+  }
+  assert.equal(tracker.live(), 0);
 });
