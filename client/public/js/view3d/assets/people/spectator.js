@@ -77,6 +77,20 @@ function raceHand(style, pose, side) {
 
 export const RACE_FLAG_HAND = Object.freeze(raceHand(0, true, 1));
 
+/** Two colour batches retain each action's outline with at most 100 triangles. */
+export function distantRaceSpectator(style, pose) {
+  const look = RACE_LOOKS[style];
+  const body = [ellipsoid([0, 1.73, 0], [0.13, 0.155, 0.13], look.skin, 2, 4)];
+  const shirt = [block([0, 1.22, 0], [0.38, 0.60, 0.24], WHITE)];
+  for (const side of [-1, 1]) {
+    body.push(block([side * 0.095, 0.46, -0.01], [0.15, 0.92, 0.17], look.pants));
+    shirt.push(limb([side * 0.21, 1.43, 0], raceHand(style, pose, side), 0.064, 0.052, WHITE, 4));
+  }
+  if (look.hat) body.push(block([0, 1.83, -0.023], [0.265, 0.10, 0.27], look.hat));
+  if (style === 2) body.push(block([0, pose ? 1.64 : 1.48, -0.30], [0.13, 0.085, 0.045], [0.025, 0.029, 0.035]));
+  return { body: merge(body), shirt: merge(shirt) };
+}
+
 function person(pose, style) {
   const body = [];
   const shirt = [];

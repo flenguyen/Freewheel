@@ -105,3 +105,30 @@ test("Mont-Royal flag bearers use a separate red and white flag mesh", () => {
   assert.equal(mesh("crowd-race-flags")?.count, 1);
   assert.equal(mesh("crowd-flags").count, 0);
 });
+
+test("distant race spectators retain shirt colours and flags with at most 100 triangles per figure", () => {
+  const shirt = [0.2, 0.3, 0.4];
+  const { layer, mesh } = make({
+    crowd: {
+      figure: "person",
+      people: [
+        { ...person(0, shirt), style: 0, raceFlag: true },
+        { ...person(80, shirt), style: 0, raceFlag: true },
+        person(80, shirt),
+      ],
+    },
+  });
+  layer.update({ camera: { position: new THREE.Vector3(0, 10, 5) }, crowd: [entry(0), entry(1), entry(2)] });
+  assert.equal(mesh("crowd-body-up-race-0").count, 1);
+  assert.equal(mesh("crowd-body-down").count, 1);
+  const body = mesh("crowd-body-up-race-0-distant");
+  const jacket = mesh("crowd-shirt-up-race-0-distant");
+  assert.equal(body?.count, 1);
+  assert.equal(jacket.count, 1);
+  assert.ok((body.geometry.attributes.position.count + jacket.geometry.attributes.position.count) / 3 <= 100);
+  const colour = new THREE.Color();
+  jacket.getColorAt(0, colour);
+  near(colour.g, shirt[1], 1e-6, "distant spectator's jacket");
+  assert.equal(mesh("crowd-race-flags").count, 2);
+  layer.dispose();
+});

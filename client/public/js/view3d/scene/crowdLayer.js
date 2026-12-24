@@ -7,10 +7,11 @@
 import * as THREE from "../../three.js";
 import { addHook, cloudShadows, heightFog } from "../assets/materials.js";
 import { movingShadows } from "../quality.js";
-import { FLAG_HAND, RACE_FLAG_HAND, flagGeometry, raceFlagGeometry, spectatorGeometry } from "../assets/people/spectator.js";
+import { FLAG_HAND, RACE_FLAG_HAND, distantRaceSpectator, flagGeometry, raceFlagGeometry, spectatorGeometry } from "../assets/people/spectator.js";
 import { attachMontRacePanels } from "./montRacePanels.js";
 import { createOwner } from "./tracker.js";
 
+const RACE_DETAIL_DISTANCE_SQ = 50 ** 2;
 const UP = new THREE.Vector3(0, 1, 0);
 
 /**
@@ -41,20 +42,23 @@ export function createCrowdLayer(world, { settings, uniforms, track }) {
   attachMontRacePanels(object, world.furniture?.panels, { own, hook });
   const styles = new Map();
   for (const { style } of people) styles.set(style, (styles.get(style) ?? 0) + 1);
+  const makePoses = (style, count, distant) => [false, true].map((pose) => {
+    const level = distant ? "-distant" : "";
+    const suffix = style === undefined ? "" : `-race-${style}${level}`;
+    const name = (pose ? "up" : "down") + suffix;
+    const geometry = distant ? distantRaceSpectator(style, pose) : spectatorGeometry({ figure, pose, style });
+    const body = instanced(`crowd-body-${name}`, geometry.body, solid(), false, count);
+    const shirt = instanced(`crowd-shirt-${name}`, geometry.shirt, solid(), true, count);
+    if (distant) body.castShadow = shirt.castShadow = false;
+    return { body, shirt, count: 0 };
+  });
   const poses = new Map();
+  const distantPoses = new Map();
   for (const [style, count] of styles) {
-    const suffix = style === undefined ? "" : `-race-${style}`;
-    poses.set(style, [false, true].map((pose) => {
-      const name = (pose ? "up" : "down") + suffix;
-      const { body, shirt } = spectatorGeometry({ figure, pose, style });
-      return {
-        body: instanced(`crowd-body-${name}`, body, solid(), false, count),
-        shirt: instanced(`crowd-shirt-${name}`, shirt, solid(), true, count),
-        count: 0,
-      };
-    }));
+    poses.set(style, makePoses(style, count, false));
+    if (style !== undefined) distantPoses.set(style, makePoses(style, count, true));
   }
-  const allPoses = [...poses.values()].flat();
+  const allPoses = [...poses.values(), ...distantPoses.values()].flat();
   const flags = capacity === 0 ? null : instanced("crowd-flags", flagGeometry(), solid(THREE.DoubleSide), true);
   const raceFlagCapacity = people.filter(({ raceFlag }) => raceFlag).length;
   const raceFlags = raceFlagCapacity === 0 ? null : instanced("crowd-race-flags", raceFlagGeometry(), solid(THREE.DoubleSide), false, raceFlagCapacity);
@@ -74,14 +78,18 @@ export function createCrowdLayer(world, { settings, uniforms, track }) {
       let flagCount = 0;
       let raceFlagCount = 0;
       const { model, swing, at, turn, size, color } = scratch;
+      const eye = frame.camera?.position;
       for (const entry of frame.crowd ?? []) {
         const person = people[entry.index];
         if (!person) continue;
-        const pose = poses.get(person.style)[Number(entry.pose || person.raceFlag || false)];
+        const [x, y, z] = person.position;
+        const distant = person.style !== undefined && eye &&
+          (x - eye.x) ** 2 + (y - eye.y) ** 2 + (z - eye.z) ** 2 > RACE_DETAIL_DISTANCE_SQ;
+        const pose = (distant ? distantPoses : poses).get(person.style)[Number(entry.pose || person.raceFlag || false)];
         const i = pose.count++;
         drawn += 1;
         const lift = person.style === undefined ? entry.lift : Math.max(0, entry.lift) * 0.15;
-        at.set(person.position[0], person.position[1] + lift, person.position[2]);
+        at.set(x, y + lift, z);
         turn.setFromAxisAngle(UP, entry.yaw);
         model.compose(at, turn, size.setScalar(person.scale));
         pose.body.setMatrixAt(i, model);
