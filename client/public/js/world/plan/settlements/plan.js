@@ -1,5 +1,5 @@
 /**
- * Plans every settlement of the world: the map's hand-placed towns plus a village for each route-file village
+ * Plans every settlement of the world: the map's hand-placed towns plus a settlement for each route-file city or village
  * zone that no map town covers. Each is laid out by `layoutSettlement`, given its region's house style, the ground
  * at each house's door and the lowest under it (its plinth reaches down there), and stamped on the built mask so
  * woods, fields and verges keep off it.
@@ -22,16 +22,19 @@ const ZONE_REACH = 50; // metres a zone village reaches past its stretch
  * @property {number} seed
  */
 
-/** The zone villages of `routes` as settlement specs, minus those whose centre lies in a map settlement. */
-function zoneVillages(routes, settlements, seed) {
+/** The zone settlements of `routes` as settlement specs, minus those whose centre lies in a map settlement. */
+function zoneSettlements(routes, settlements, seed) {
   const specs = [];
   for (const route of routes) {
-    resolveZones(route).villages.forEach(({ from, to }, n) => {
+    const { villages, cities = [] } = resolveZones(route);
+    function add(kind, { from, to }, n) {
       const p = route.positionAt((from + to) / 2);
       const center = [p.x, -p.y];
       if (settlements.some((s) => Math.hypot(center[0] - s.center[0], center[1] - s.center[1]) < s.radius)) return;
-      specs.push({ id: `${route.id}:village:${n}`, kind: "village", center, radius: (to - from) / 2 + ZONE_REACH, seed });
-    });
+      specs.push({ id: `${route.id}:${kind}:${n}`, kind, center, radius: (to - from) / 2 + ZONE_REACH, seed });
+    }
+    villages.forEach((zone, n) => add("village", zone, n));
+    cities.forEach((zone, n) => add("city", zone, n));
   }
   return specs;
 }
@@ -98,7 +101,7 @@ function stampSettlement(masks, layout) {
 export function planSettlements({ settlements, routes, terrain, roads, regions, seed, masks, water, clearings = [] }) {
   const ground = { height: (x, z) => terrain.height(x, z), seaLevel: water, riverDistance: terrain.riverDistance && ((x, z) => terrain.riverDistance(x, z)) };
   const network = [...new Set(roads.samples.map((s) => s.route))];
-  return [...settlements, ...zoneVillages(routes, settlements, seed)].map((spec) => {
+  return [...settlements, ...zoneSettlements(routes, settlements, seed)].map((spec) => {
     const layout = layoutSettlement({ ...spec, terrain: ground, roads: network, clearings });
     const kind = regionMix(spec.center[0], spec.center[1], regions, seed)[0].kind;
     stampSettlement(masks, layout);

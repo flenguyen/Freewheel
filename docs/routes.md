@@ -19,7 +19,8 @@ low cliff on the south-eastern cape) from the Beach Café,
 all on one road network (see below). *Lanzarote Lava 180* (179.6 km,
 about 2,540 m up, climbs Femés, Timanfaya, Tabayesco and Mirador del Río) is a
 world of its own and is not confirmed against the official course yet (see
-[Lanzarote Lava 180](#lanzarote-lava-180)).
+[Lanzarote Lava 180](#lanzarote-lava-180)). [Mont-Royal](#mont-royal) is a
+standalone Montréal circuit with a timed ascent of Camillien-Houde.
 
 ```json
 {
@@ -51,7 +52,7 @@ world of its own and is not confirmed against the official course yet (see
 | `geo` | Optional: `{ "lat", "lon" }` of the route's (0, 0) for exported rides. Without it, the world origin below. |
 | `openbikenet` | Optional: the id of the OpenBikeNet track the route is shared on (the velodrome: `velodrome-250`). Riders of other apps ride it too, so the route has no bots (the other routes of its world keep theirs, ADR 0027). Passed through unchanged. |
 | `openbikenet_length` | Required with `openbikenet`: that track's length in metres as OpenBikeNet publishes it (`250`). Positions are scaled between it and this route's length. |
-| `zones` | Optional scenery: `village`, `forest` and `cliff` (with `from`/`to`; a cliff gets a guard rail on the sea side), `river` (with `at`, where it crosses under a bridge). |
+| `zones` | Optional scenery: `village`, `city`, `forest` and `cliff` (with `from`/`to`; a cliff gets a guard rail on the sea side), `river` (with `at`, where it crosses under a bridge) and `lookout` (with `at`, an opening on the rider’s left). |
 
 Zones are pure decoration: the server passes them through, clients build the
 world from them. Unknown zone types are ignored, so new ones can be added
@@ -154,6 +155,51 @@ measures it.
 Road geometry © OpenStreetMap contributors, ODbL. Elevation: Copernicus DEM
 GLO-30 © DLR e.V. 2010–2014 and © Airbus Defence and Space GmbH 2014–2018,
 provided under COPERNICUS by the European Union and ESA.
+
+## Mont-Royal
+
+Select **Mont-Royal** with `OPENRADLR_ROUTES_DIR=../routes` in `.env.dev`.
+The lap starts on Avenue du Parc. Ride up Voie Camillien-Houde, pass the
+belvédère on the left and descend Chemin Remembrance. The return takes in
+Polytechnique, Pagnuelo and a right-hand race turnaround before the line.
+City zones use the street-grid planner. A lookout clearing interrupts the
+mountain forest. The surrounding island and buildings are procedural.
+
+Run `node tools/mont-royal.mjs` from the repository root to regenerate
+`routes/mont-royal.json` offline. The input files are in
+[`routes/sources/mont-royal/`](../routes/sources/mont-royal/).
+The generator samples the DTM every 5 m along the centreline, including
+long straights between OSM nodes. It passes those heights through the GPX
+pipeline with 10 m spacing, Gaussian smoothing (σ = 25 m), a wrapped lap
+seam and the usual grade limiter. Its report measures the rounded file.
+The climb marker names the sustained climb found by the importer.
+
+| Measurement | Published reference | Ride |
+| --- | --- | --- |
+| Lap length | 12.3 km | 12.542 km |
+| Lap ascent | 269 m | 265.8 m |
+| Lap grade | 0% net, 11% over part of Polytechnique | 0% net, −11.4% to +11.4% over 50 m |
+| Camillien-Houde | 1.8 km at 8% (about 144 m implied) | 1.773 km at 7.7% (+137 m) |
+| Camillien-Houde peak | Nearly 11% | 11.4% over 50 m |
+
+The [2025 technical guide](https://cyclingcanada.ca/wp-content/uploads/2025/09/EN_Guide-Technique_2025_WEB.pdf#page=35)
+gives the turns and climb figures. [Cyclingnews](https://www.cyclingnews.com/race-homes/grand-prix-cycliste-de-montreal-2025/)
+reports the lap gain. [La Cordée](https://blog.lacordee.com/grimper-la-voie-camilien-houde/)
+reports a peak on a shorter 1.6 km definition of the climb. The race guide
+does not specify a maximum over the trainer’s exact 50 m window.
+The mapped road measures 12.591 km before resampling and corner
+simplification. Checking the carriageways, Remembrance junction and
+temporary turn against the course map left a 242 m difference in the
+ride. The model keeps the measured scale. This is a race-inspired lap,
+unsuitable for outdoor navigation. Virtual exports start at 38.5° N, 2.6° E
+in open water, clear of outdoor segments and the other bundled worlds.
+
+Roads © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright)
+([ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/)).
+Elevation from Natural Resources Canada’s Montréal 1 m DTM. Contains
+information licensed under the [Open Government Licence – Canada](https://open.canada.ca/en/open-government-licence-canada).
+See the [road](../routes/sources/mont-royal/road.md) and
+[elevation](../routes/sources/mont-royal/dem.md) notes to refresh the inputs.
 
 ## One map, several routes
 

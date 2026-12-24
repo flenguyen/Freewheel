@@ -38,3 +38,20 @@ badge from Google's [Partner Marketing Hub](https://partnermarketinghub.withgoog
 It is a Google brand asset, excluded from the CC BY-SA artwork licence above,
 and used under Google's brand guidelines. Google Play and the Google Play logo
 are trademarks of Google LLC.
+
+## Mont-Royal route data
+
+The following data is distributed separately from the code and artwork.
+
+- Road geometry © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright).
+  The [road extract](routes/sources/mont-royal/road.json), its
+  [course selection](routes/sources/mont-royal/road-course.json) and the
+  [derived circuit](routes/mont-royal.json) are available under the
+  [Open Database License 1.0](https://opendatacommons.org/licenses/odbl/1-0/).
+  The [road notes](routes/sources/mont-royal/road.md) describe the edits
+  and the race references used to check the lap.
+- Elevation from Natural Resources Canada, High Resolution Digital Elevation
+  Model, Ville de Montréal 1 m DTM (2015). The [cropped grid](routes/sources/mont-royal/dem.csv)
+  and circuit contain information licensed under the
+  [Open Government Licence – Canada](https://open.canada.ca/en/open-government-licence-canada).
+  See the [source and resampling notes](routes/sources/mont-royal/dem.md).

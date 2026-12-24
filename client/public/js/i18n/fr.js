@@ -327,6 +327,7 @@ export default {
   "route.herne-hill-clockwise.description": "Le vélodrome de Herne Hill dans l'autre sens, depuis la même ligne de départ et d'arrivée ; partagé avec des coureurs d'autres applis quand ce serveur est connecté à OpenBikeNet.",
   "route.island-tour.name": "Island Tour",
   "route.island-tour.description": "Le grand tour : la vallée de la rivière, le col par l'ouest, la route haute et retour par la vallée de l'ouest.",
+  "route.mont-royal.description": "Grimpez la voie Camillien-Houde jusqu’au belvédère, puis traversez Montréal pour rejoindre l’avenue du Parc. © Les contributeurs d’OpenStreetMap (ODbL) · RNCan",
   "route.lanzarote-lava-180.description": "Une boucle de 180 km autour de Lanzarote avec environ 2 500 m de dénivelé positif, dans l'esprit du célèbre parcours vélo du triathlon longue distance de l'île. Ordre du parcours non confirmé : reconstitué d'après des guides publics, en attendant la vérification de quelqu'un qui le connaît.",
   "route.riverside-flats.name": "Riverside Flats",
   "route.riverside-flats.description": "Rapide et plat le long de la vallée de la rivière, idéal pour rouler en groupe à l'abri et sprinter.",
