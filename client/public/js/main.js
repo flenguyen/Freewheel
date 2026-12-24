@@ -8194,7 +8194,7 @@ async function fetchRouteFile(id) {
     if (!file) throw new Error(t("gpx.error.storage"));
     return file;
   }
-  const response = await fetch(id ? `/api/route?id=${encodeURIComponent(id)}` : "/api/route");
+  const response = await fetch(id ? `/api/route?id=${encodeURIComponent(id)}` : "/api/route", { cache: "no-store" });
   if (!response.ok) throw new Error(t("join.error.route", { status: response.status }));
   return response.json();
 }

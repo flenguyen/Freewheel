@@ -10,7 +10,7 @@
 export const STEPS = Object.freeze(["route", "world", "scenery", "warm", "join"]);
 
 /**
- * @typedef {{dispose: () => void, quality?: string}} DisposableView
+ * @typedef {{dispose: () => void, quality?: string, route?: {scenery?: object}}} DisposableView
  * @typedef {{routeFile: object|null, others: object[], network: object|null, scene: object|null,
  *   view: DisposableView|null, view2d: DisposableView|null, error: Error|null, aborted: boolean}} LoadResult
  */
@@ -61,7 +61,10 @@ export async function loadRideWorld(deps, { routeId, wants3d, wants2d = false, m
     return wants2d ? load2d(deps, result, { sceneOptions, aborted, hold: (view) => (held = view) }) : result;
   }
 
-  if (!(takeOver && held)) {
+  // A menu kept open across a server update can have the right route ID but
+  // an older world. Compare the two JSON payloads once, before warming the view.
+  const reuse = takeOver && held && JSON.stringify(held.route?.scenery) === JSON.stringify(result.routeFile.scenery);
+  if (!reuse) {
     // The menu's island goes before the ride's world is built: two worlds at once are too much for a small device.
     drop();
     onStep("world");

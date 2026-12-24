@@ -65,6 +65,35 @@ test("a taken-over menu world skips the build but is warmed", async () => {
   assert.equal(menuView.disposed, 0);
 });
 
+test("joining rebuilds a menu world that predates the course scenery", async () => {
+  const log = [];
+  const menuView = fakeView("menu", log);
+  menuView.route = { id: "r1" };
+  const deps = fakeDeps(log, { fetchRoute: async () => ({ id: "r1", scenery: { kind: "mont-royal" } }) });
+  const result = await loadRideWorld(deps, options({ menuView, takeOver: true }));
+  assert.equal(result.view.name, "new");
+  assert.equal(menuView.disposed, 1);
+  assert.ok(log.includes("warmUp new"));
+});
+
+test("revised scenery on the same course replaces the menu view", async () => {
+  const log = [];
+  const menuView = fakeView("menu", log);
+  menuView.route = { id: "r1", scenery: { kind: "mont-royal", trees: [[1, 2]] } };
+  const deps = fakeDeps(log, { fetchRoute: async () => ({ id: "r1", scenery: { kind: "mont-royal", trees: [[3, 4]] } }) });
+  const result = await loadRideWorld(deps, options({ menuView, takeOver: true }));
+  assert.equal(result.view.name, "new");
+});
+
+test("an unchanged scenery payload fetched again reuses the menu view", async () => {
+  const log = [];
+  const menuView = fakeView("menu", log);
+  menuView.route = { id: "r1", scenery: { kind: "mont-royal", trees: [[1, 2]] } };
+  const deps = fakeDeps(log, { fetchRoute: async () => structuredClone(menuView.route) });
+  const result = await loadRideWorld(deps, options({ menuView, takeOver: true }));
+  assert.equal(result.view, menuView);
+});
+
 test("the map view loads no world and drops the menu's", async () => {
   const log = [];
   const menuView = fakeView("menu", log);
