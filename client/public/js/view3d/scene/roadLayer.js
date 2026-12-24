@@ -144,9 +144,10 @@ export function createRoadLayer(roads, { uniforms, track, grain = null, settings
   };
   const detailed = Boolean(settings?.worldDetail);
   const wetness = detailed ? { value: 0 } : null;
+  const horizon = detailed ? { value: new THREE.Color() } : null;
   const surfaceMap = detailed ? (grain ?? own(createGrainTexture())) : own(asphaltTexture());
   const surface = material(SURFACE_OFFSET, surfaceMap);
-  if (detailed) addHook(surface, roadDetailHook(wetness, Boolean(roads.style.bank)));
+  if (detailed) addHook(surface, roadDetailHook(wetness, Boolean(roads.style.bank), horizon));
   const marks = material(MARK_OFFSET, null);
   for (const [name, keep, made] of [
     ["road-surface", (kind) => !MARK_KINDS.has(kind), surface],
@@ -183,8 +184,10 @@ export function createRoadLayer(roads, { uniforms, track, grain = null, settings
     /** Wet roads are darker and glossier. */
     setEnvironment(env) {
       const wet = env.wetness ?? 0;
-      if (wetness) wetness.value = wet;
-      else {
+      if (wetness) {
+        wetness.value = wet;
+        if (env.skyHorizon) horizon.value.setRGB(...env.skyHorizon);
+      } else {
         surface.color.setScalar(1 - (1 - WET.shade) * wet);
         surface.roughness = DRY_ROUGHNESS - (DRY_ROUGHNESS - WET.roughness) * wet;
       }

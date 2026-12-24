@@ -359,3 +359,19 @@ test("the plain ground trial lights the road by Lambert, without cloud shadows",
   assert.equal(surface.material.type, "MeshLambertMaterial");
   assert.ok(!surface.material.userData.hooks.some((hook) => hook.key === "cloud"));
 });
+
+test("the road film reflects the changing horizon before the scene fog is applied", () => {
+  const layer = createRoadLayer(roads(), options(createTracker().track));
+  const surface = layer.object.getObjectByName("road-surface").material;
+  const shader = { ...THREE.ShaderLib.standard, uniforms: {} };
+  surface.onBeforeCompile(shader);
+  const sky = shader.uniforms.uRoadHorizon;
+  assert.ok(sky);
+  for (const light of ["day", "golden", "night"]) {
+    const env = environmentAt(resolvePreset(light), "summer", { weather: { kind: "rain", strength: 1 } });
+    layer.setEnvironment(env);
+    assert.deepEqual(sky.value.toArray(), [...env.skyHorizon]);
+  }
+  assert.match(shader.fragmentShader, /outgoingLight.*uRoadHorizon[\s\S]*#include <opaque_fragment>/);
+  layer.dispose();
+});
