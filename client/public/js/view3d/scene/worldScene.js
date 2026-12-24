@@ -66,6 +66,8 @@ export function setSunPoint(index = null, { step = 4 } = {}) {
   SUN_POINTS.step = step;
 }
 export const SUN = Object.freeze({ distance: 1800, shadowHalf: 130, near: 10, far: 4000, bias: -0.00025, normalBias: 0.35 });
+// With this shadow frustum, the detailed depth and normal offsets are each about six centimetres.
+const DETAIL_SHADOW = Object.freeze({ bias: -0.000016, normalBias: 0.06 });
 /**
  * Layers whose objects stay where they were built (their updates only show and hide them, pick a detail, or add new
  * ones): their world matrices are worked out once. Three still walks every object each frame, but one without
@@ -83,6 +85,8 @@ const IMPOSTOR_KINDS = Object.values(NATURE).filter((asset) => asset.impostor).m
 const IMPOSTOR_LAYERS = ["forest", "roadside", "impostors"];
 /** The scenery a progressive scene adds after its first frames (the rest is built at once). */
 const SCENERY = Object.freeze(["islands", "forest", "impostors", "treeShade", "crops", "roadside", "landRows", "scrub", "fieldEdges", "grass", "settlements", "farms", "landmarks", "fauna", "arches", "furniture", "venues", "studio", "statues", "crowd", "clouds"]);
+/** Surfaces with a separate shader above Medium, rebuilt only when that feature changes. */
+const DETAIL_SURFACES = ["sky", "sea", "terrain", "roads", "rivers"];
 /** An empty stand-in for a layer still to be built: it answers every call a layer gets and draws nothing. */
 const placeholder = (name) => {
   const object = new THREE.Group();
@@ -222,8 +226,13 @@ export function createWorldScene(world, { settings, track, stage = false }) {
     }
     return shade;
   };
+  const surfaceDetails = new WeakMap();
   /** How each rebuildable layer is made, by the name of its object. */
   const makers = {
+    sky: () => createSky({ uniforms, track, settings: current }),
+    sea: () => createSea(world.ground, { uniforms, track, settings: current }),
+    roads: () => createRoadLayer(world.roads, { uniforms, track, grain, settings: current, shade: shadeFor() }),
+    rivers: () => createRiverLayer(world.rivers, { uniforms, track, settings: current }),
     terrain: () => createTerrainLayer(world.ground, { uniforms, settings: current, track, grain, plan, shade: shadeFor() }),
     forest: () => createForestLayer(plan, { ...plants(), assets: plantKit(NATURE), impostorHeights: impostorHeights() }),
     impostors: () => createImpostorLayer(plan, { ...plants(), atlas: liveAtlas() }),
@@ -255,18 +264,24 @@ export function createWorldScene(world, { settings, track, stage = false }) {
     nightLights: () => createNightLights(plan, { ...plants(), ground: world.ground }),
   };
   // A layer the settings hide (the performance bench's cost of each) is an empty stand-in, rebuilt as one too.
-  for (const [name, maker] of Object.entries(makers)) makers[name] = () => (current.hide?.includes(name) ? placeholder(name) : maker());
+  for (const [name, maker] of Object.entries(makers)) {
+    makers[name] = () => {
+      const layer = current.hide?.includes(name) ? placeholder(name) : maker();
+      if (DETAIL_SURFACES.includes(name)) surfaceDetails.set(layer, Boolean(current.worldDetail));
+      return layer;
+    };
+  }
   // A progressive scene starts its scenery as stand-ins, built for real over the first frames (see `rebuild` below).
   const progressive = Boolean(stage && stage.progressive);
   const first = (name) => (progressive && SCENERY.includes(name) ? placeholder(name) : makers[name]());
-  const layers = [createSky({ uniforms, track, settings: current })];
+  const layers = [makers.sky()];
   if (world.ground) {
     uniforms.fogBase.value = world.ground.near.water;
-    layers.push(createSea(world.ground, { uniforms, track, settings: current }), makers.terrain());
+    layers.push(makers.sea(), makers.terrain());
     if (plan) layers.push(...["islands", "forest", "impostors", "treeShade", "crops", "roadside", "landRows", "scrub", "fieldEdges", "grass", "settlements", "farms", "landmarks", "fauna"].map(first));
   }
-  if (world.roads) layers.push(createRoadLayer(world.roads, { uniforms, track, settings: current, shade: shadeFor() }));
-  if (world.rivers) layers.push(createRiverLayer(world.rivers, { uniforms, track }));
+  if (world.roads) layers.push(makers.roads());
+  if (world.rivers) layers.push(makers.rivers());
   layers.push(...["arches", "furniture", "boards", "venues", ...(world.studio ? ["studio"] : []), "riders", "athletes", "statues", "crowd", "lemons", "highlight", "clouds", "weather", "nightLights"].map(first));
   for (const layer of layers) scene.add(settle(layer).object);
 
@@ -313,6 +328,11 @@ export function createWorldScene(world, { settings, track, stage = false }) {
   /** Compiles a root's shaders ahead (`setWarm`); null swaps a staged rebuild in as soon as it is built. */
   let warmRoot = null;
 
+  const surfaceChanges = (name, next) => {
+    const layer = layers.find((entry) => entry.object.name === name);
+    return Boolean(layer) && surfaceDetails.get(layer) !== Boolean(next.worldDetail);
+  };
+
   /** Replaces the named layers with new ones built from the current settings, season and plan. */
   const rebuild = (...names) => {
     const present = names.filter((name) => layers.some((layer) => layer.object.name === name));
@@ -322,7 +342,8 @@ export function createWorldScene(world, { settings, track, stage = false }) {
     }
     // What a rebuild under way has built used the settings before this change: it starts over, with every name.
     // The night lights go first, so every layer after them is warmed lit as it will be.
-    const all = [...new Set([...(pending?.names ?? []), ...present])].sort((a, b) => (b === "nightLights") - (a === "nightLights"));
+    const queued = pending?.names.filter((name) => !DETAIL_SURFACES.includes(name) || surfaceChanges(name, current)) ?? [];
+    const all = [...new Set([...queued, ...present])].sort((a, b) => (b === "nightLights") - (a === "nightLights"));
     if (pending) for (const layer of pending.built.values()) layer.dispose();
     pending = all.length ? { names: all, queue: [...all], built: new Map(), warming: [] } : null;
   };
@@ -418,6 +439,7 @@ export function createWorldScene(world, { settings, track, stage = false }) {
   const weather = () => layers.find((layer) => layer.object.name === "weather");
   const keyDirection = new THREE.Vector3(0, 1, 0);
   const aim = new THREE.Vector3();
+  let shadowAxes;
   let shadowSize = 0;
   let shadowsOn = true;
   /** A cached shadow map's (`shadowCache`): where it was last drawn (null: to draw), and whether this frame draws it. */
@@ -441,6 +463,8 @@ export function createWorldScene(world, { settings, track, stage = false }) {
   let qualityOwed = false;
   const QUALITY_LAYERS = ["islands", "forest", "impostors", "treeShade", "crops", "roadside", "landRows", "scrub", "fieldEdges", "grass", "settlements", "farms", "landmarks", "fauna", "arches", "furniture", "boards", "venues", "studio", "riders", "athletes", "statues", "crowd", "lemons", "highlight", "clouds", "weather", "nightLights"];
 
+  const qualityLayers = (next) => [...QUALITY_LAYERS, ...DETAIL_SURFACES.filter((name) => surfaceChanges(name, next))];
+
   /**
    * Applies a quality level: the shadow map at once, and every layer rebuilt for it. With `planFollows` (the world is
    * being planned again for this level) the old layers stay until that plan comes, so the world is built once, not
@@ -454,6 +478,15 @@ export function createWorldScene(world, { settings, track, stage = false }) {
     else if (changed) dropHeld();
     current = next;
     shadowPlaced = null;
+    const bias = next.worldDetail ? DETAIL_SHADOW : SUN;
+    sun.shadow.bias = bias.bias;
+    sun.shadow.normalBias = bias.normalBias;
+    for (const point of points) {
+      if (!point) continue;
+      point.placed = null;
+      point.shadow.bias = bias.bias;
+      point.shadow.normalBias = bias.normalBias;
+    }
     const size = next.shadowMapSize;
     if (size !== shadowSize) {
       shadowSize = size;
@@ -467,7 +500,7 @@ export function createWorldScene(world, { settings, track, stage = false }) {
     if (ahead) adopt(ahead);
     else {
       qualityOwed = planFollows;
-      if (!planFollows) rebuild(...QUALITY_LAYERS);
+      if (!planFollows) rebuild(...qualityLayers(next));
     }
     ensureBake();
   };
@@ -508,7 +541,7 @@ export function createWorldScene(world, { settings, track, stage = false }) {
   const settleQuality = () => {
     if (!qualityOwed) return;
     qualityOwed = false;
-    rebuild(...QUALITY_LAYERS);
+    rebuild(...qualityLayers(current));
   };
   setQuality(settings);
   if (progressive) rebuild(...SCENERY);
@@ -517,8 +550,20 @@ export function createWorldScene(world, { settings, track, stage = false }) {
   const placeSun = (focus, half) => {
     const texel = shadowSize > 0 ? (2 * half) / shadowSize : 0;
     const snap = (v) => (texel > 0 ? Math.round(v / texel) * texel : v);
-    sun.target.position.set(snap(focus[0]), focus[1], snap(focus[2]));
+    const target = sun.target.position;
     aim.copy(keyDirection).add(sunJitter).normalize();
+    if (current.worldDetail && texel > 0) {
+      // The shadow camera sees sideways/up in the plane perpendicular to the light. Only snap in that plane.
+      shadowAxes ??= { basis: new THREE.Matrix4(), origin: new THREE.Vector3(), right: new THREE.Vector3(), up: new THREE.Vector3() };
+      const { basis, origin, right, up } = shadowAxes;
+      basis.lookAt(aim, origin, sun.shadow.camera.up);
+      right.setFromMatrixColumn(basis, 0);
+      up.setFromMatrixColumn(basis, 1);
+      target.fromArray(focus);
+      const x = target.dot(right);
+      const y = target.dot(up);
+      target.addScaledVector(right, snap(x) - x).addScaledVector(up, snap(y) - y);
+    } else target.set(snap(focus[0]), focus[1], snap(focus[2]));
     sun.position.copy(sun.target.position).addScaledVector(aim, SUN.distance);
     sun.target.updateMatrixWorld();
   };
@@ -785,7 +830,7 @@ export function createWorldScene(world, { settings, track, stage = false }) {
     preloadQuality(settings, levelPlan = plan) {
       dropHeld();
       if (!staging || settings === current) return;
-      const names = QUALITY_LAYERS.filter((name) => layers.some((layer) => layer.object.name === name));
+      const names = qualityLayers(settings).filter((name) => layers.some((layer) => layer.object.name === name));
       held = { settings, plan: levelPlan, queue: names, built: new Map() };
     },
     /** Whether `settings`' layers (on `levelPlan`, the scene's own by default) are all built ahead and waiting. */

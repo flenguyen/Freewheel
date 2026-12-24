@@ -99,6 +99,9 @@ const VERTEX = `uniform float uTime; varying vec3 vW;
     vW = wp.xyz; gl_Position = projectionMatrix*viewMatrix*wp; }`; // i18n-ok
 
 const FRAGMENT = `uniform float uTime, uFogDensity, uFar, uNight, uLight, uWinter, uDepthRange, uNearRows, uFarRows;
+  #ifdef WATER_DETAIL
+    uniform float uRain;
+  #endif
   uniform vec3 uSunDir, uSunColor, uHorizon, uSkyTop, uFogColor, uShallow, uDeep;
   uniform vec4 uNear, uFarGrid; uniform sampler2D uNearDepth, uFarDepth; varying vec3 vW;
   ${NOISE_GLSL}
@@ -121,6 +124,9 @@ const FRAGMENT = `uniform float uTime, uFogDensity, uFar, uNight, uLight, uWinte
     float foot = length(fwidth(p));
     g += vec2(ax-a0, az-a0)*0.55*(1.0 - smoothstep(${RIPPLE_FADE.wide[0].toFixed(2)}, ${RIPPLE_FADE.wide[1].toFixed(2)}, foot))
        + vec2(bx-b0,bz-b0)*0.3*(1.0 - smoothstep(${RIPPLE_FADE.fine[0].toFixed(2)}, ${RIPPLE_FADE.fine[1].toFixed(2)}, foot));
+    #ifdef WATER_DETAIL
+      g *= 1.0 + 0.6*uRain;
+    #endif
     vec3 N = normalize(vec3(-g.x, 1.0, -g.y));
     vec3 V = normalize(cameraPosition - vW);
     float depth = seaDepth(p);
@@ -134,6 +140,13 @@ const FRAGMENT = `uniform float uTime, uFogDensity, uFar, uNight, uLight, uWinte
     float frs = 0.02 + 0.98*pow(1.0 - max(dot(N, V), 0.0), 5.0);
     col = mix(col, skyR, clamp(frs*1.1, 0.0, 0.85));
     float sp = pow(max(dot(R, uSunDir), 0.0), 260.0) + pow(max(dot(R, uSunDir), 0.0), 18.0)*0.04;
+    #ifdef WATER_DETAIL
+      // Break up the shelf with the two ripple taps already used for its normal.
+      float shallows = 1.0 - smoothstep(1.0, 14.0, depth);
+      float clearWater = shallows*(1.0-uRain)*(1.0-uWinter)*(1.0-uNight);
+      col += vec3(0.025,0.11,0.095)*clearWater*smoothstep(0.2,0.85,0.65*a0+0.35*b0)*(1.0-frs);
+      sp *= 1.0 - 0.8*uRain;
+    #endif
     col += uSunColor * sp * 4.0;
     float n = vnoise(p*0.25 + vec2(t*0.2, 0.0));
     float shore = 1.0 - smoothstep(0.0, 2.6, depth);
@@ -142,6 +155,11 @@ const FRAGMENT = `uniform float uTime, uFogDensity, uFar, uNight, uLight, uWinte
     foam = clamp(foam * (0.7+0.5*n), 0.0, 1.0);
     float dc = length(cameraPosition - vW); // whitecaps fade in with distance: close up they read as hard paper blobs, so they thin out and soften there
     float caps = smoothstep(0.7, 1.0, vnoise(p*0.06+vec2(t*0.1,-t*0.07))*vnoise(p*0.3-o1)*1.6) * smoothstep(10.,30.,depth) * smoothstep(80.0, 500.0, dc) * (1.0 - smoothstep(250.0, 1500.0, dc)); // far white caps are sub-pixel and only speckle
+    #ifdef WATER_DETAIL
+      // The foam follows the moving wash, leaving gaps between the breaking crests.
+      foam *= mix(0.42, 1.0, smoothstep(0.16,0.75,b0*0.7+a0*0.3));
+      caps = min(1.0, caps*(1.0+uRain));
+    #endif
     col = mix(col, vec3(0.95,0.98,1.0)*uLight, max(foam*0.85, caps*0.4));
     float dist = length(cameraPosition - vW);
     float fog = 1.0 - exp(-uFogDensity*uFogDensity*dist*dist);
@@ -182,9 +200,11 @@ export function createSea(ground, { uniforms, track, settings = null }) {
     uFarRows: { value: (far ?? near).rows },
     uFarDepth: { value: own(depthTexture(far ?? near)) },
   };
+  const defines = settings?.worldDetail ? { WATER_DETAIL: 1 } : {};
+  if (settings?.worldDetail) shader.uRain = { value: 0 };
   const geometry = own(new THREE.PlaneGeometry(SEA.size, SEA.size, SEA.segments, SEA.segments));
   geometry.rotateX(-Math.PI / 2);
-  const material = own(new THREE.ShaderMaterial({ uniforms: shader, vertexShader: VERTEX, fragmentShader: FRAGMENT }));
+  const material = own(new THREE.ShaderMaterial({ defines, uniforms: shader, vertexShader: VERTEX, fragmentShader: FRAGMENT }));
   const mesh = new THREE.Mesh(geometry, material);
   mesh.name = "sea";
   mesh.frustumCulled = false;
@@ -221,6 +241,7 @@ export function createSea(ground, { uniforms, track, settings = null }) {
       shader.uNight.value = env.night;
       shader.uLight.value = seaLight(env);
       shader.uWinter.value = env.snow;
+      if (shader.uRain) shader.uRain.value = env.snowing ? 0 : env.precipitation ?? 0;
     },
     dispose() {
       disposeAll();

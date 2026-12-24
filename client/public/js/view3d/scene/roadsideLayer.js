@@ -4,7 +4,7 @@
  * follow the plant contract, so they are instanced like clumps.
  */
 import { NATURE } from "../assets/nature/index.js";
-import { plantKit } from "../assets/nature/cinematic/kit.js";
+import { cinematicPlants, plantKit } from "../assets/nature/cinematic/kit.js";
 import { PROPS } from "../assets/props/index.js";
 import { createOwner } from "./tracker.js";
 import { createPlantChunks } from "./plantChunks.js";
@@ -20,7 +20,7 @@ import { switchDistance, shadowReach } from "../quality.js";
 export function createRoadsideLayer(plan, { assets = plantKit({ ...NATURE, ...PROPS }), season = "summer", settings, uniforms, track, impostorHeights = new Map() }) {
   const { own, disposeAll } = createOwner(track);
   const reach = { near: settings.roadsideReach, far: 0 };
-  const plants = createPlantChunks(grownRoadside(plan), { assets, season, detail: settings.detail, leafShadows: settings.leafShadows, reach, uniforms, own, name: "roadside", shadowReach: shadowReach(settings),
+  const plants = createPlantChunks(grownRoadside(plan), { assets, season, detail: settings.detail, varyTrees: settings.worldDetail && !cinematicPlants(), leafShadows: settings.leafShadows, reach, uniforms, own, name: "roadside", shadowReach: shadowReach(settings),
     impostorKinds: new Set(impostorHeights.keys()), switchFor: (id) => switchDistance(settings, impostorHeights.get(id)), band: settings.impostors.band });
   return {
     object: plants.object,

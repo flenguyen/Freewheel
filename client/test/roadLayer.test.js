@@ -55,6 +55,54 @@ test("the road is cut into chunks, markings drawn on top of the asphalt", () => 
   assert.equal(tracker.live(), 0);
 });
 
+test("High replaces stepped asphalt colour and keeps road kinds in the same batched geometry", () => {
+  const road = roads();
+  const low = createRoadLayer(road, { ...options(createTracker().track), settings: qualitySettings("medium") });
+  const high = createRoadLayer(road, options(createTracker().track));
+  const lowSurface = low.object.getObjectByName("road-surface");
+  const highSurface = high.object.getObjectByName("road-surface");
+  const details = highSurface.geometry.getAttribute("aRoadSurface");
+  assert.ok(details);
+  assert.equal(lowSurface.geometry.hasAttribute("aRoadSurface"), false);
+  assert.equal(high.object.getObjectByName("road-marks").geometry.hasAttribute("aRoadSurface"), false);
+  assert.equal(high.object.children.length, low.object.children.length);
+  assert.deepEqual(highSurface.geometry.index.array, lowSurface.geometry.index.array);
+  const highColors = highSurface.geometry.getAttribute("color");
+  const lowColors = lowSurface.geometry.getAttribute("color");
+  const highAsphalt = new Set();
+  const lowAsphalt = new Set();
+  for (let i = 0; i < details.count; i += 1) {
+    if (details.getX(i) !== ROAD_KIND.asphalt) continue;
+    highAsphalt.add(highColors.getX(i));
+    lowAsphalt.add(lowColors.getX(i));
+  }
+  assert.equal(highAsphalt.size, 1);
+  assert.ok(lowAsphalt.size > 1);
+  assert.ok(details.array.includes(ROAD_KIND.verge), "verge can be shaded independently");
+  high.dispose();
+  low.dispose();
+});
+
+test("High wetness varies the standard road surface without recompiling its shader", () => {
+  const layer = createRoadLayer(roads(), options(createTracker().track));
+  const surface = layer.object.getObjectByName("road-surface").material;
+  const marks = layer.object.getObjectByName("road-marks").material;
+  const shader = { ...THREE.ShaderLib.standard, uniforms: {} };
+  surface.onBeforeCompile(shader);
+  assert.match(shader.vertexShader, /modelMatrix.*position/);
+  assert.match(shader.fragmentShader, /roughnessFactor.*roadWet/);
+  assert.equal(shader.uniforms.uRoadWetness?.value, 0);
+  const key = surface.customProgramCacheKey();
+  layer.setEnvironment({ wetness: 0.65 });
+  assert.equal(shader.uniforms.uRoadWetness.value, 0.65);
+  assert.equal(surface.customProgramCacheKey(), key);
+  assert.ok(marks.color.r < 1);
+  const markShader = { ...THREE.ShaderLib.standard, uniforms: {} };
+  marks.onBeforeCompile(markShader);
+  assert.ok(!("uRoadWetness" in markShader.uniforms));
+  layer.dispose();
+});
+
 test("the road is drawn in area-sized pieces: one road-marks mesh per 500 m cell the marks touch, no triangle lost", () => {
   const CELL = 500;
   const route = new RouteGeometry({
@@ -310,4 +358,31 @@ test("the plain ground trial lights the road by Lambert, without cloud shadows",
   const surface = layer.object.children.find((child) => child.name === "road-surface");
   assert.equal(surface.material.type, "MeshLambertMaterial");
   assert.ok(!surface.material.userData.hooks.some((hook) => hook.key === "cloud"));
+});
+
+test("the road film reflects the changing horizon before the scene fog is applied", () => {
+  const layer = createRoadLayer(roads(), options(createTracker().track));
+  const surface = layer.object.getObjectByName("road-surface").material;
+  const shader = { ...THREE.ShaderLib.standard, uniforms: {} };
+  surface.onBeforeCompile(shader);
+  const sky = shader.uniforms.uRoadHorizon;
+  assert.ok(sky);
+  for (const light of ["day", "golden", "night"]) {
+    const env = environmentAt(resolvePreset(light), "summer", { weather: { kind: "rain", strength: 1 } });
+    layer.setEnvironment(env);
+    assert.deepEqual(sky.value.toArray(), [...env.skyHorizon]);
+  }
+  assert.match(shader.fragmentShader, /outgoingLight.*uRoadHorizon[\s\S]*#include <opaque_fragment>/);
+  layer.dispose();
+});
+
+test("the Lambert benchmark trial has no standard-only view position varying", () => {
+  const settings = { ...qualitySettings("high"), groundLambert: true };
+  const layer = createRoadLayer(roads(), { ...options(createTracker().track), settings });
+  const surface = layer.object.getObjectByName("road-surface").material;
+  const shader = { ...THREE.ShaderLib.lambert, uniforms: {} };
+  surface.onBeforeCompile(shader);
+  assert.doesNotMatch(shader.fragmentShader, /vViewPosition/);
+  assert.match(shader.fragmentShader, /roadShade/);
+  layer.dispose();
 });

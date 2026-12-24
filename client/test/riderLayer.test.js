@@ -9,6 +9,7 @@ import { lookOf } from "../public/js/view3d/assets/riders/look.js";
 import { qualitySettings } from "../public/js/view3d/quality.js";
 import { createRiderLayer } from "../public/js/view3d/scene/riderLayer.js";
 import { createTracker } from "../public/js/view3d/scene/tracker.js";
+import { BIKE_CONTACTS } from "../public/js/world/roads.js";
 import { vehicleLayout } from "../public/js/view3d/vehicleModel.js";
 
 const make = (level = "high") => {
@@ -184,6 +185,39 @@ test("without shadows a contact blob sits under each rider", () => {
   const high = make("high").layer;
   high.update(frame([entry(1, 10), entry(2, 20), entry(3, 30)]));
   assert.equal(high.object.getObjectByName("rider-blobs"), undefined);
+});
+
+test("High batches two soft contact patches along the road under a cyclist's wheels", () => {
+  const { layer } = make("high");
+  const forward = new THREE.Vector3(0, 0.12, -1).normalize();
+  const at = new THREE.Vector3(3, 1, 2);
+  layer.update(frame([entry(1, 3, { position: at.toArray(), forward: forward.toArray(), lean: 0.3 })]));
+  const contact = layer.object.getObjectByName("rider-wheel-contact");
+  assert.equal(contact?.count, 2);
+  assert.equal(contact.material.depthWrite, false);
+  const matrix = new THREE.Matrix4();
+  [-BIKE_CONTACTS.rear, BIKE_CONTACTS.front].forEach((distance, index) => {
+    contact.getMatrixAt(index, matrix);
+    const delta = new THREE.Vector3().setFromMatrixPosition(matrix).sub(at);
+    assert.ok(Math.abs(delta.dot(forward) - distance) < 1e-6);
+    assert.ok(delta.clone().addScaledVector(forward, -distance).length() < 0.03);
+    const along = new THREE.Vector3().setFromMatrixColumn(matrix, 0).normalize();
+    assert.ok(along.distanceTo(forward) < 1e-6, "the patch follows the grade without leaning");
+  });
+});
+
+test("wheel contacts are skipped for ghosts and riders far from the camera", () => {
+  const { layer } = make();
+  layer.update(frame([entry(1, 3, { ghost: true }), entry(2, 200), entry(3, 4)]));
+  assert.equal(layer.object.getObjectByName("rider-wheel-contact")?.count, 2);
+  layer.update(frame([entry(1, 3, { ghost: true })]));
+  assert.equal(layer.object.getObjectByName("rider-wheel-contact")?.count, 0);
+});
+
+test("Medium adds no wheel-contact mesh", () => {
+  const { layer } = make("medium");
+  layer.update(frame([entry(1, 3)]));
+  assert.equal(layer.object.getObjectByName("rider-wheel-contact"), undefined);
 });
 
 test("dispose frees everything", () => {
