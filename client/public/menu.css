@@ -19,10 +19,11 @@
   --m-danger: #ff5d5d;
   --m-ink: #f2f5f8;
   --m-ink-2: #b4bdc9;
-  --m-ink-3: #7d8796;
+  --m-ink-3: #a1adbc;
   --m-line: rgba(255, 255, 255, 0.10);
   --m-line-strong: rgba(255, 255, 255, 0.22);
-  --m-glass: rgba(14, 18, 24, 0.62);
+  --m-glass: rgba(14, 18, 24, 0.78);
+  --m-shadow: 0 var(--m-s2) var(--m-s5) rgba(0,0,0,.24);
   --m-glass-2: rgba(255, 255, 255, 0.06);
   --m-glass-3: rgba(255, 255, 255, 0.11);
   --m-scrim: rgba(6, 9, 13, 0.68);
@@ -40,7 +41,7 @@
 .m-host button { font: inherit; color: inherit; }
 
 /* Keyboard and gamepad users see where they are; mouse and touch don't get rings. */
-.m-host :focus-visible, #training-suggestion :focus-visible { outline: 3px solid var(--m-lemon); outline-offset: 2px; }
+.m-host :focus-visible, .m-start :focus-visible, .m-modal-host :focus-visible, .m-confirm-host :focus-visible { outline: 3px solid var(--m-lemon); outline-offset: 2px; }
 .m-seg button:focus-visible, .m-tabs button:focus-visible { outline-offset: -3px; }
 
 /* ============================================================
@@ -72,7 +73,7 @@
 
 .m-glass {
   background: var(--m-glass); border: 1px solid var(--m-line); border-radius: var(--m-r-lg);
-  -webkit-backdrop-filter: var(--m-blur); backdrop-filter: var(--m-blur);
+  -webkit-backdrop-filter: var(--m-blur); backdrop-filter: var(--m-blur); box-shadow: var(--m-shadow);
 }
 
 /* ---------- Full-screen menu ---------- */
@@ -112,11 +113,11 @@
   display: grid; grid-template-columns: 24px 1fr; grid-template-rows: auto auto; column-gap: var(--m-s3);
   align-items: center; text-align: left; min-height: 56px; padding: var(--m-s2) var(--m-s4);
   border: 1px solid transparent; border-radius: var(--m-r-md); background: none; cursor: pointer;
-  transition: background .15s, border-color .15s;
+  transition: background .2s var(--m-ease), border-color .2s var(--m-ease), transform .1s;
 }
 @media (hover: hover) { .m-nav button:hover { background: var(--m-glass-2); } }
 .m-nav svg { grid-row: span 2; width: 22px; height: 22px; color: var(--m-ink-2); }
-.m-nav .m-n-title { font-weight: 600; font-size: var(--m-t-md); }
+.m-nav .m-n-title { font-weight: 600; font-size: var(--m-t-md); hyphens: auto; }
 .m-nav .m-n-status { font-size: var(--m-t-xs); color: var(--m-ink-3); }
 .m-nav button[aria-current="page"] { background: var(--m-accent-soft); border-color: rgba(255,122,26,.45); }
 .m-nav button[aria-current="page"] svg, .m-nav button[aria-current="page"] .m-n-title { color: var(--m-accent); }
@@ -128,13 +129,13 @@
 .m-page-head p { margin: var(--m-s1) 0 0; color: var(--m-ink-2); }
 
 .m-panels { display: grid; gap: var(--m-s4); grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
-.m-panel { padding: var(--m-s5); display: grid; gap: var(--m-s5); }
+.m-panel { min-width: 0; padding: var(--m-s5); display: grid; gap: var(--m-s4); align-content: start; }
 .m-panel.m-wide { grid-column: 1 / -1; }
 .m-panel h3 { margin: 0; font-size: var(--m-t-lg); font-weight: 700; }
-.m-field { display: grid; gap: var(--m-s3); }
+.m-field { display: grid; min-width: 0; gap: var(--m-s2); }
 .m-field-label { display: flex; justify-content: space-between; align-items: baseline; font-size: var(--m-t-sm); font-weight: 600; color: var(--m-ink-2); }
 .m-field-label output { color: var(--m-ink); font-variant-numeric: tabular-nums; }
-.m-hint { font-size: var(--m-t-sm); color: var(--m-ink-3); margin: 0; }
+.m-hint, .m-start .field-hint { font-size: var(--m-t-sm); color: var(--m-ink-3); margin: 0; line-height: 1.4; text-wrap: pretty; }
 .m-error { margin: 0; font-size: var(--m-t-sm); font-weight: 600; color: var(--m-danger); }
 /* A row of buttons: the safe one first, the one that acts last */
 .m-row { display: flex; gap: var(--m-s3); justify-content: flex-end; flex-wrap: wrap; }
@@ -143,9 +144,11 @@
   min-height: var(--m-tap); padding: 0 var(--m-s4); border-radius: var(--m-r-md); border: 1px solid var(--m-line-strong);
   background: var(--m-glass-2); color: var(--m-ink); font: inherit; font-size: var(--m-t-md); width: 100%; box-sizing: border-box;
 }
-.m-input:focus-visible { outline: 2px solid var(--m-accent); outline-offset: 2px; }
+.m-input:focus-visible { border-color: var(--m-lemon); }
 
 /* Footer action bar */
+.menu-page:not([hidden]) { animation: menu-arrive .22s var(--m-ease); }
+@keyframes menu-arrive { from { opacity: 0; transform: translateY(var(--m-s2)); } }
 .m-screen-foot {
   grid-area: foot; display: flex; align-items: center; gap: var(--m-s3); min-width: 0;
   padding: var(--m-s4) var(--m-s6) var(--m-s5); border-top: 1px solid var(--m-line);
@@ -171,7 +174,7 @@
   transition: transform .1s, background .15s, border-color .15s; white-space: nowrap;
 }
 @media (hover: hover) { .m-btn:hover { border-color: rgba(255,255,255,.4); } }
-.m-btn:active { transform: scale(.97); }
+.m-btn:active, .m-tabs button:active, .m-nav button:active, .m-seg button:active, .route-card:active, .mode-card:active { transform: scale(.97); }
 /* A label that works as a button (a file picker) takes no colour from the page's labels */
 label.m-btn, a.m-btn { color: var(--m-ink); text-decoration: none; }
 .m-btn svg { width: 20px; height: 20px; }
@@ -181,7 +184,7 @@ label.m-btn, a.m-btn { color: var(--m-ink); text-decoration: none; }
 /* The page's own action where the screen's primary is elsewhere (Start workout next to Ride on) */
 .m-btn.m-strong { border-color: var(--m-accent); color: var(--m-accent); }
 .m-btn.m-quiet { background: none; border-color: transparent; }
-.m-btn.m-small { min-height: 40px; padding: 0 var(--m-s4); font-size: var(--m-t-sm); }
+.m-btn.m-small { min-height: var(--m-tap); padding: 0 var(--m-s4); font-size: var(--m-t-sm); }
 .m-icon-btn { width: var(--m-tap); height: var(--m-tap); padding: 0; border-radius: var(--m-r-pill); }
 
 /* Segmented: 2-5 short, exclusive options. Always one row; scrolls instead of wrapping. */
@@ -206,7 +209,7 @@ label.m-btn, a.m-btn { color: var(--m-ink); text-decoration: none; }
 .m-seg button {
   flex: 1 0 auto; min-width: 64px; min-height: 44px; padding: 0 var(--m-s4); border: 0; border-radius: 10px; background: none;
   color: var(--m-ink-2); font-weight: 600; font-size: var(--m-t-sm); cursor: pointer; white-space: nowrap;
-  transition: background .15s, color .15s;
+  transition: background .2s var(--m-ease), color .2s var(--m-ease), transform .1s;
 }
 @media (hover: hover) { .m-seg button:hover { color: var(--m-ink); } }
 .m-seg button[aria-pressed="true"] { background: var(--m-accent); color: var(--m-accent-ink); }
@@ -233,7 +236,7 @@ label.m-btn, a.m-btn { color: var(--m-ink); text-decoration: none; }
 .m-card:not(:has(.m-art)) .m-card-label { padding-inline: var(--m-s6); }
 .m-card small { color: var(--m-ink-3); font-weight: 500; font-size: var(--m-t-xs); }
 .m-card[aria-pressed="true"] { border-color: var(--m-accent); background: var(--m-accent-soft); }
-.m-card[aria-pressed="true"]::after {
+.m-card[aria-pressed="true"]::after, .route-card[aria-pressed="true"]::after {
   content: ""; position: absolute; top: 8px; right: 8px; width: 20px; height: 20px; border-radius: 50%;
   background: var(--m-accent) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%231a0d02' stroke-width='3.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12l5 5L19 7'/%3E%3C/svg%3E") center / 13px no-repeat;
 }
@@ -283,7 +286,8 @@ label.m-btn, a.m-btn { color: var(--m-ink); text-decoration: none; }
 }
 .m-tabs button {
   flex: none; min-height: 44px; padding: 0 var(--m-s4); background: none; border: 0; border-radius: 999px;
-  font-weight: 700; color: var(--m-ink-3); cursor: pointer; font-size: var(--m-t-md); white-space: nowrap;
+  font-weight: 700; color: var(--m-ink-2); cursor: pointer; font-size: var(--m-t-md); white-space: nowrap;
+  transition: background .2s var(--m-ease), color .2s var(--m-ease), transform .1s;
 }
 @media (hover: hover) { .m-tabs button:hover { color: var(--m-ink); } }
 .m-tabs button[aria-selected="true"] { background: var(--m-accent); color: var(--m-accent-ink); }
@@ -325,9 +329,44 @@ label.m-btn, a.m-btn { color: var(--m-ink); text-decoration: none; }
 .view-note:empty { display: none; }
 
 /* Start menu: what you do (tabs), where (route cards), who (the rider panel); the island stays live behind */
-.m-start .m-tabs { margin: 0 0 var(--m-s4); }
-.m-start .m-tabs button { display: inline-flex; align-items: center; gap: var(--m-s2); }
-.m-start .pace-partners { align-items: center; margin-top: var(--m-s3); padding: var(--m-s2) var(--m-s3); border-radius: var(--m-r-md); }
+.start-routes { container: app / inline-size; min-width: 0; }
+.m-start .m-tabs { margin: 0 0 var(--m-s4); scroll-snap-type: x proximity; }
+.m-start .stage-head {
+  padding: var(--m-s4); border-radius: var(--m-r-md); border: 1px solid var(--m-line);
+  background: var(--m-glass); box-shadow: var(--m-shadow); text-wrap: pretty;
+}
+.m-start .stage-head .m-display { font-size: var(--m-t-2xl); text-wrap: balance; overflow-wrap: anywhere; }
+.m-start .stage-stats { color: var(--m-ink); margin-block: var(--m-s2); }
+.m-start .stage-head .lede { color: var(--m-ink-2); line-height: 1.4; font-size: var(--m-t-sm); }
+.m-start .stage-head .pace-partners {
+  align-items: center; margin-top: var(--m-s3);
+  border: 0; border-top: 1px solid var(--m-line-strong); border-radius: 0;
+  box-shadow: none; background: none; padding: var(--m-s3) 0 0; justify-content: space-between;
+  -webkit-backdrop-filter: none; backdrop-filter: none;
+}
+.m-start .start-panel-scroll { gap: var(--m-s4); scroll-padding-block: var(--m-s4); }
+.start-panel-scroll > fieldset { margin: 0; gap: var(--m-s2); }
+.start-panel-scroll legend { margin-bottom: var(--m-s2); }
+.start-panel-scroll input:is([name="name"], [type="number"]) {
+  min-height: var(--m-tap); border-radius: var(--m-r-sm); font-size: var(--m-t-md);
+  font-variant-numeric: tabular-nums; border-color: var(--m-line-strong); padding-inline: var(--m-s3);
+}
+.m-start .mode-card {
+  border-radius: var(--m-r-md); gap: var(--m-s1); padding: var(--m-s3) var(--m-s2);
+  transition: transform .1s, border-color .2s var(--m-ease), background .2s var(--m-ease);
+}
+.m-start .ride-modes:has([data-mode="hr"]:not([hidden])) .mode-card {
+  grid-template-columns: var(--m-s5) minmax(0, 1fr); gap: var(--m-s1) var(--m-s2);
+  align-content: center; justify-items: start; text-align: start; hyphens: auto;
+}
+.m-start .ride-modes:has([data-mode="hr"]:not([hidden])) .mode-card svg {
+  grid-row: 1 / span 2; width: var(--m-s5); height: var(--m-s5); margin: 0; align-self: center;
+}
+.m-start .mode-card[aria-checked="true"] { background: var(--m-accent-soft); }
+.m-start .dock-actions { border-top: 1px solid var(--m-line); }
+
+.m-start .m-tabs button { scroll-snap-align: center; display: inline-flex; align-items: center; gap: var(--m-s2); }
+
 .m-start .pace-partners button { min-width: var(--m-tap); padding-inline: var(--m-s2); }
 .m-start .route-directions button { display: grid; justify-items: center; line-height: 1.2; padding-block: var(--m-s1); }
 #training-suggestion {
@@ -341,18 +380,35 @@ label.m-btn, a.m-btn { color: var(--m-ink); text-decoration: none; }
    gets a denser glass without one. */
 .start-panel.m-glass { -webkit-backdrop-filter: none; backdrop-filter: none; background: rgba(16,20,26,.88); }
 .route-card {
-  position: relative; width: 100%; min-height: 92px; text-align: left; display: grid; align-content: space-between; gap: var(--m-s3);
-  padding: var(--m-s4) var(--m-s5); border-radius: var(--m-r-md); background: var(--m-glass-2); border: 2px solid var(--m-line);
-  color: var(--m-ink); font: inherit; cursor: pointer; transition: border-color .15s, background .15s;
+  position: relative; width: 100%; height: 100%; min-height: calc(2 * var(--m-tap)); text-align: left; display: grid; align-content: space-between; gap: var(--m-s3);
+  padding: var(--m-s4); border-radius: var(--m-r-md); background: var(--m-glass-2); border: 2px solid var(--m-line);
+  color: var(--m-ink); font: inherit; cursor: pointer; transition: border-color .2s, background .2s, transform .1s;
 }
-.route-card:hover { border-color: var(--m-line-strong); }
+@media (hover: hover) { .route-card:hover { border-color: var(--m-line-strong); } }
+.route-card .route-head { display: grid; justify-content: start; gap: var(--m-s1); padding-inline-end: var(--m-s5); }
+.route-card .route-foot { flex-wrap: wrap; gap: var(--m-s1) var(--m-s2); }
+.route-card .route-name { font-size: var(--m-t-lg); line-height: 1.15; overflow-wrap: anywhere; text-wrap: balance; }
+.route-card .route-tag { text-transform: none; letter-spacing: normal; color: var(--m-ink-2); }
+.route-card .route-stats { font-weight: 600; }
+.route-card .route-riders:not(.active) { color: var(--m-ink-3); }
+.route-card[aria-pressed="true"] .route-tag { color: var(--m-accent); }
 .route-card[aria-pressed="true"] { border-color: var(--m-accent); background: var(--m-accent-soft); }
 
 /* A summary card over the ride (finish, workout): centred glass, scrolls inside; full screen on phones (styles.css) */
 .m-modal {
+  animation: menu-arrive .22s var(--m-ease);
   width: min(720px, 100%); max-height: calc(100dvh - 32px); overflow-y: auto; overscroll-behavior: contain;
   padding: var(--m-s6); display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: var(--m-s4); color: var(--m-ink); background: rgba(16,20,26,.9);
 }
+.m-modal .summary { gap: var(--m-s3); }
+.m-modal .summary div, .overview .summary div { min-width: 0; padding: var(--m-s3); display: grid; align-content: space-between; }
+.m-modal .summary div[hidden], .overview .summary div[hidden] { display: none; }
+.m-modal .summary dt, .overview .summary dt {
+  text-transform: none; font-size: var(--m-t-sm); letter-spacing: normal; font-weight: 600;
+  color: var(--m-ink-2); hyphens: auto;
+}
+.overview .summary dd { font-variant-numeric: tabular-nums; line-height: 1.15; }
+.m-modal .summary dd { font-size: var(--m-t-xl); font-variant-numeric: tabular-nums; line-height: 1.15; }
 .m-modal .m-display { font-size: var(--m-t-2xl); }
 .m-modal h3 { margin: 0; font-size: var(--m-t-lg); }
 
@@ -417,7 +473,7 @@ label.m-btn, a.m-btn { color: var(--m-ink); text-decoration: none; }
 .m-quick .m-cards { --m-card-min: 56px; gap: var(--m-s2); }
 .m-quick .m-card { padding: var(--m-s2); font-size: var(--m-t-xs); }
 .m-quick .m-card .m-art { aspect-ratio: 4/3; }
-.m-quick .m-seg button { min-height: 40px; padding: 0 10px; }
+.m-quick .m-seg button { padding-inline: var(--m-s2); }
 .m-quick .m-more { justify-self: start; }
 
 /* Confirm: a small glass sheet over a dimmed screen. Says what happens, two buttons, the safe one first. */
@@ -483,6 +539,12 @@ label.m-btn, a.m-btn { color: var(--m-ink); text-decoration: none; }
 }
 /* Phone: bottom tab bar, stacked character screen, sheets from the bottom */
 @container app (max-width: 640px) {
+  .m-start .m-tabs { width: 100%; }
+  .m-start .m-tabs button { flex: 1 0 auto; justify-content: center; font-size: var(--m-t-sm); gap: var(--m-s1); padding-inline: var(--m-s2); }
+  .m-start .stage-head .m-display { font-size: var(--m-t-xl); }
+  .m-start .stage-head { padding: var(--m-s3); }
+  .m-start .stage-head .pace-partners { gap: var(--m-s2); }
+  .m-start .route-list { grid-template-columns: minmax(0, 1fr); }
   .m-workouts { grid-template-columns: 1fr; }
   .m-wdetail { position: static; }
   .m-wrow { flex-direction: row; justify-content: space-between; align-items: center; gap: var(--m-s3); }
@@ -527,4 +589,8 @@ label.m-btn, a.m-btn { color: var(--m-ink); text-decoration: none; }
   .m-confirm { left: 0; right: 0; bottom: 0; top: auto; transform: none; width: auto; border-radius: var(--m-r-lg) var(--m-r-lg) 0 0; padding-bottom: calc(var(--m-s5) + env(safe-area-inset-bottom)); }
 }
 @keyframes sheet { from { transform: translateY(30%); opacity: 0; } }
-@media (prefers-reduced-motion: reduce) { .m-host, .m-host *, .m-host *::before, .m-host *::after { animation: none !important; transition: none !important; } }
+@media (prefers-reduced-motion: reduce) {
+  .m-host, .m-host *, .m-host *::before, .m-host *::after,
+  .m-start, .m-start *, .m-start *::before, .m-start *::after,
+  .m-modal-host *, .m-confirm-host * { animation: none !important; transition: none !important; }
+}
