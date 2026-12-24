@@ -22,3 +22,20 @@ Review matched rider views on the integrated build. Look for detached objects,
 paint hidden under asphalt, grass covering pavement, artificial open spaces
 and incorrect buildings. Verify offline regeneration, route serving, stable
 placement, no agricultural scenery, and the cost of the new course on Metal.
+
+## Reference points for the ride
+
+The [on-bike climb](https://www.youtube.com/watch?v=BN8FfPScjkE) shows a
+single white stripe on the uphill side, double yellow paint beside the
+left barriers, dark pavement repairs, a paved lookout, and the retaining
+wall and wire screen above it. The [race from the roadside](https://www.youtube.com/shorts/liWOmtaX8P8)
+shows a close bank of spectators, flags and a silver guardrail across the
+road. We inspected YouTube preview frames at roughly five-second intervals
+on the climb and one-second intervals for the short. These are appearance
+references for a race-day interpretation of the 2025 lap. Crowds animate
+in solo rides too. Use original graphics and keep the actual riders live.
+
+The [city's belvédère photographs](https://montreal.ca/lieux/belvedere-camillien-houde)
+guide the open viewing corridor and dark railing. The
+[2018 GP photograph](https://commons.wikimedia.org/wiki/File:GP_de_Montreal_2018_on_the_Camillien_Houde_climb_(44555298422).jpg)
+provides another view of the setting. No photographs or video are bundled.
