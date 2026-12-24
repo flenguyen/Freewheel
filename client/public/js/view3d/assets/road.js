@@ -73,10 +73,10 @@ export function kindColors(style) {
 }
 
 /** World-space surface grain shared across road cells, corner pads and side streets. */
-export function roadDetailHook(wetness, winter, horizon) {
+export function roadDetailHook(wetness, winter, horizon, standard) {
   const hook = (shader) => {
     shader.uniforms.uRoadWetness = wetness;
-    shader.uniforms.uRoadHorizon = horizon;
+    if (standard) shader.uniforms.uRoadHorizon = horizon;
     shader.uniforms.uRoadWinter = { value: Number(winter) };
     shader.vertexShader = `attribute vec2 aRoadSurface;
       varying vec2 vRoadWorld, vRoadSurface;
@@ -87,10 +87,11 @@ export function roadDetailHook(wetness, winter, horizon) {
       ${shader.fragmentShader
         .replace("#include <map_fragment>", "")
         .replace("#include <color_fragment>", ROAD_DETAIL_FRAGMENT)
-        .replace("#include <opaque_fragment>", ROAD_REFLECTION)
         .replace("#include <roughnessmap_fragment>", "#include <roughnessmap_fragment>\n roughnessFactor = mix(roughnessFactor, 0.26, roadWet);")}`;
+    // Lambert has no view position varying. Keep its textured road for the lighting trial.
+    if (standard) shader.fragmentShader = shader.fragmentShader.replace("#include <opaque_fragment>", ROAD_REFLECTION);
   };
-  return Object.assign(hook, { key: "roadDetail" });
+  return Object.assign(hook, { key: standard ? "roadDetail" : "roadDetailLambert" });
 }
 
 const ROAD_DETAIL_VERTEX = `#include <project_vertex>

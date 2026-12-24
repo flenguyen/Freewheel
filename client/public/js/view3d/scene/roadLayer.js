@@ -147,7 +147,7 @@ export function createRoadLayer(roads, { uniforms, track, grain = null, settings
   const horizon = detailed ? { value: new THREE.Color() } : null;
   const surfaceMap = detailed ? (grain ?? own(createGrainTexture())) : own(asphaltTexture());
   const surface = material(SURFACE_OFFSET, surfaceMap);
-  if (detailed) addHook(surface, roadDetailHook(wetness, Boolean(roads.style.bank), horizon));
+  if (detailed) addHook(surface, roadDetailHook(wetness, Boolean(roads.style.bank), horizon, surface.isMeshStandardMaterial));
   const marks = material(MARK_OFFSET, null);
   for (const [name, keep, made] of [
     ["road-surface", (kind) => !MARK_KINDS.has(kind), surface],

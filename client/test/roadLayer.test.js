@@ -375,3 +375,14 @@ test("the road film reflects the changing horizon before the scene fog is applie
   assert.match(shader.fragmentShader, /outgoingLight.*uRoadHorizon[\s\S]*#include <opaque_fragment>/);
   layer.dispose();
 });
+
+test("the Lambert benchmark trial has no standard-only view position varying", () => {
+  const settings = { ...qualitySettings("high"), groundLambert: true };
+  const layer = createRoadLayer(roads(), { ...options(createTracker().track), settings });
+  const surface = layer.object.getObjectByName("road-surface").material;
+  const shader = { ...THREE.ShaderLib.lambert, uniforms: {} };
+  surface.onBeforeCompile(shader);
+  assert.doesNotMatch(shader.fragmentShader, /vViewPosition/);
+  assert.match(shader.fragmentShader, /roadShade/);
+  layer.dispose();
+});
