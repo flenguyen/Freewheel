@@ -20,3 +20,43 @@ respects reduced motion. Preserve localized formatting and keyboard focus.
 Verify with the live server at 390×844, 1180×820, 1440×900 and ultrawide,
 including German and bright scenery. Inspect matching before and after
 captures. Cover behaviour in plain Node tests with injected dependencies.
+
+## Ranked audit of the baseline
+
+The live server and the built-in shot lists supplied the start, route,
+settings, profile and winter chase views. Compared the four ride layouts
+with [the published route profile example](https://zwiftinsider.com/update-1-80-0-137546/).
+That example puts a contrasting route trace over the world, keeps
+effort and pace together, and leaves the rider visible between the
+progress display and nearby riders. Keep our four layouts and orange
+gauge. Check those same sight lines against both snow and summer sky.
+
+1. **Sight line.** On 1180×820 and 390×844, two achievements together
+   create a large yellow pill across the road. A separator can get its
+   own line. Give notices a bounded width, readable wrapping and an
+   entrance that respects reduced motion. Keep critical instructions first.
+2. **Effort and navigation.** At 390 px the cockpit drops its upcoming
+   climb and profile, and small Broadcast loses the map and nearby list.
+   The dark route trace almost disappears even at 1180 px. Make the
+   trace and rider marker distinct, keep a compact progress cue and
+   align signed gaps and power columns. Carry speed units and the
+   direction of the grade through each layout.
+3. **Inactive states.** Race shows three empty cells and a full-width
+   empty rail outside a race. Training shows skip, stop and an empty chart
+   outside a workout. Reclaim that space without removing active controls.
+4. **Choosing a ride.** At 1440×900 the busy start screen cuts a row
+   of pairing choices at the fixed action area. The selected route’s
+   description falls directly on pale sky. Phone tabs clip the event
+   count and the heading competes with seasonal and suggested rides.
+   Prioritize the selected route, group facts and improve scroll cues.
+5. **Shared controls and summaries.** Device diagnostics and profile
+   hints fade into dark panels. Input heights on the rider card differ
+   from the kit. Align text, numeric columns, focus, press and selected
+   states across sheets, profile, finish and device settings. Verify the
+   dialog footer separately from the scrollable content.
+6. **Scene handoff.** On winter Rolling Hills, pale verges blend into
+   the road, short repeating bands run across it and the rear wheel
+   appears above a detached blur. Summer also shows the weak contact.
+   Handle those in the renderer. Preserve original art and fonts.
+
+The screenshots and external references stay outside the source tree.
