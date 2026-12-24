@@ -156,3 +156,11 @@ test("a front garden is lawn from the plot out to the pavement, so a long path s
   });
   assert.ok(checked > 0, "some garden is deep");
 });
+
+test("a city zone puts a street grid on a standalone route", () => {
+  const world = zoneWorld();
+  world.route.zones = [{ type: "city", from: 1000, to: 1400 }];
+  const { result } = plan(world, [], [world.route]);
+  assert.equal(result[0]?.kind, "city");
+  assert.ok(result[0].streets.length > 3);
+});

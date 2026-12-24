@@ -327,6 +327,7 @@ export default {
   "route.herne-hill-clockwise.description": "Herne Hill Velodrome the other way round, from the same start/finish line; shared with riders from other apps when this server is connected to OpenBikeNet.",
   "route.island-tour.name": "Island Tour",
   "route.island-tour.description": "The long way round: the river valley, the col from the west, the high road and back down the west valley.",
+  "route.mont-royal.description": "Climb Camillien-Houde past the lookout, then race back through Montréal to Avenue du Parc. © OpenStreetMap contributors (ODbL) · NRCan",
   "route.lanzarote-lava-180.description": "A 180 km loop around Lanzarote with about 2,500 m of climbing, in the spirit of the island's famous long-distance triathlon bike leg. Course order unconfirmed: built from public guides, pending a check by someone who knows it.",
   "route.riverside-flats.name": "Riverside Flats",
   "route.riverside-flats.description": "Fast and flat down the river valley, made for drafting and sprints.",

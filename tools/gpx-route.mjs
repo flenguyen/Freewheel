@@ -11,6 +11,7 @@
  * `{type: "climb" | "sprint", name, lat, lon | distance, length?}`.
  */
 import { readFileSync, writeFileSync } from "node:fs";
+import { formatRoute } from "./format-route.mjs";
 import { gpxToRoute } from "../client/public/js/route/gpxImport.js";
 
 function parseArgs(argv) {
@@ -20,15 +21,6 @@ function parseArgs(argv) {
     else args._.push(argv[i]);
   }
   return args;
-}
-
-/** JSON with each point on its own line, like the committed routes. */
-function format(route) {
-  const { points, markers, ...rest } = route;
-  const head = JSON.stringify(rest, null, 2).slice(0, -2);
-  const lines = points.map((p) => `    ${JSON.stringify(p)}`).join(",\n");
-  const marks = markers.map((m) => `    ${JSON.stringify(m)}`).join(",\n");
-  return `${head},\n  "points": [\n${lines}\n  ],\n  "markers": [\n${marks}\n  ]\n}\n`;
 }
 
 function printReport(report) {
@@ -58,7 +50,7 @@ try {
     targetLength: args["target-length"] ? Number(args["target-length"]) : undefined,
     targetClimb: args["target-climb"] ? Number(args["target-climb"]) : undefined,
   });
-  const json = format(route);
+  const json = formatRoute(route);
   if (args.out) writeFileSync(args.out, json);
   else process.stdout.write(json);
   printReport(report);

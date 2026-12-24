@@ -83,3 +83,52 @@ test("dispose frees everything", () => {
   layer.dispose();
   assert.equal(tracker.live(), 0);
 });
+
+test("race-wrap panels and their supports draw even without visible spectators", () => {
+  const { layer, tracker } = make({
+    furniture: { panels: [{ a: [0, 0, 0], b: [3.2, 0.3, 0], wrap: "snow" }] },
+  });
+  const cloth = layer.object.getObjectByName("race-wrap-snow");
+  assert.ok(cloth);
+  assert.ok(layer.object.getObjectByName("race-panel-supports"));
+  cloth.geometry.computeBoundingBox();
+  assert.ok(cloth.geometry.boundingBox.max.y > 1.2);
+  layer.dispose();
+  assert.equal(tracker.live(), 0);
+});
+
+test("Mont-Royal flag bearers use a separate red and white flag mesh", () => {
+  const { layer, mesh } = make({
+    crowd: { figure: "person", people: [{ ...person(0, [0.2, 0.3, 0.4]), style: 0, raceFlag: true }] },
+  });
+  layer.update({ crowd: [entry(0, { flagSwing: 0.4 })] });
+  assert.equal(mesh("crowd-race-flags")?.count, 1);
+  assert.equal(mesh("crowd-flags").count, 0);
+});
+
+test("distant race spectators retain shirt colours and flags with at most 100 triangles per figure", () => {
+  const shirt = [0.2, 0.3, 0.4];
+  const { layer, mesh } = make({
+    crowd: {
+      figure: "person",
+      people: [
+        { ...person(0, shirt), style: 0, raceFlag: true },
+        { ...person(80, shirt), style: 0, raceFlag: true },
+        person(80, shirt),
+      ],
+    },
+  });
+  layer.update({ camera: { position: new THREE.Vector3(0, 10, 5) }, crowd: [entry(0), entry(1), entry(2)] });
+  assert.equal(mesh("crowd-body-up-race-0").count, 1);
+  assert.equal(mesh("crowd-body-down").count, 1);
+  const body = mesh("crowd-body-up-race-0-distant");
+  const jacket = mesh("crowd-shirt-up-race-0-distant");
+  assert.equal(body?.count, 1);
+  assert.equal(jacket.count, 1);
+  assert.ok((body.geometry.attributes.position.count + jacket.geometry.attributes.position.count) / 3 <= 100);
+  const colour = new THREE.Color();
+  jacket.getColorAt(0, colour);
+  near(colour.g, shirt[1], 1e-6, "distant spectator's jacket");
+  assert.equal(mesh("crowd-race-flags").count, 2);
+  layer.dispose();
+});

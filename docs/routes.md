@@ -19,7 +19,8 @@ low cliff on the south-eastern cape) from the Beach Café,
 all on one road network (see below). *Lanzarote Lava 180* (179.6 km,
 about 2,540 m up, climbs Femés, Timanfaya, Tabayesco and Mirador del Río) is a
 world of its own and is not confirmed against the official course yet (see
-[Lanzarote Lava 180](#lanzarote-lava-180)).
+[Lanzarote Lava 180](#lanzarote-lava-180)). [Mont-Royal](#mont-royal) is a
+standalone Montréal circuit with a timed ascent of Camillien-Houde.
 
 ```json
 {
@@ -51,7 +52,7 @@ world of its own and is not confirmed against the official course yet (see
 | `geo` | Optional: `{ "lat", "lon" }` of the route's (0, 0) for exported rides. Without it, the world origin below. |
 | `openbikenet` | Optional: the id of the OpenBikeNet track the route is shared on (the velodrome: `velodrome-250`). Riders of other apps ride it too, so the route has no bots (the other routes of its world keep theirs, ADR 0027). Passed through unchanged. |
 | `openbikenet_length` | Required with `openbikenet`: that track's length in metres as OpenBikeNet publishes it (`250`). Positions are scaled between it and this route's length. |
-| `zones` | Optional scenery: `village`, `forest` and `cliff` (with `from`/`to`; a cliff gets a guard rail on the sea side), `river` (with `at`, where it crosses under a bridge). |
+| `zones` | Optional scenery: `village`, `city`, `forest` and `cliff` (with `from`/`to`; a cliff gets a guard rail on the sea side), `river` (with `at`, where it crosses under a bridge) and `lookout` (with `at`, an opening on the rider’s left). |
 
 Zones are pure decoration: the server passes them through, clients build the
 world from them. Unknown zone types are ignored, so new ones can be added
@@ -154,6 +155,73 @@ measures it.
 Road geometry © OpenStreetMap contributors, ODbL. Elevation: Copernicus DEM
 GLO-30 © DLR e.V. 2010–2014 and © Airbus Defence and Space GmbH 2014–2018,
 provided under COPERNICUS by the European Union and ESA.
+
+## Mont-Royal
+
+Select **Mont-Royal** with `OPENRADLR_ROUTES_DIR=../routes` in `.env.dev`.
+The lap starts on Avenue du Parc. Ride up Voie Camillien-Houde, pass the
+belvédère on the left and descend Chemin Remembrance. The return takes in
+Polytechnique, Pagnuelo and a right-hand race turnaround before the line.
+The 3D scene follows Montréal’s terrain, nearby streets and building
+footprints. Tree placement draws on LiDAR canopy estimates, with clearances
+at the lookout, race road and nearby streets. The Cartier Monument marks
+the Avenue du Parc start, and from the belvédère the city extends east below
+the climb. Road markings, the lookout, building façades and race-day
+spectators and barriers are drawn procedurally.
+
+The first ride uses summer foliage unless you have chosen a season.
+Choosing Auto explicitly follows the calendar. Other courses retain their
+usual defaults. To start alongside the spectators in the 3D simulator, open
+`/?route=mont-royal&at=1118&season=summer&weather=clear` and choose Simulator.
+Try 751 m for the first barriers or 1900 m for the upper cutting. The full
+lap still starts on Avenue du Parc. The menu honours the linked route over a
+saved pick. Selecting a different course drops the linked distance. A
+distance on its own still applies to the course you choose.
+
+Run `node tools/mont-royal.mjs` from the repository root to regenerate
+`routes/mont-royal.json` offline. The input files are in
+[`routes/sources/mont-royal/`](../routes/sources/mont-royal/).
+The generator samples the DTM every 5 m along the centreline, including
+long straights between OSM nodes. It passes those heights through the GPX
+pipeline with 10 m spacing, Gaussian smoothing (σ = 25 m), a wrapped lap
+seam and the usual grade limiter. Its report measures the rounded file.
+The climb marker names the sustained climb found by the importer. The same
+command embeds a 20 m terrain grid plus the committed street, building and
+canopy extracts into the route file.
+
+| Measurement | Published reference | Ride |
+| --- | --- | --- |
+| Lap length | 12.3 km | 12.542 km |
+| Lap ascent | 269 m | 265.8 m |
+| Lap grade | 0% net, 11% over part of Polytechnique | 0% net, −11.4% to +11.4% over 50 m |
+| Camillien-Houde | 1.8 km at 8% (about 144 m implied) | 1.773 km at 7.7% (+137 m) |
+| Camillien-Houde peak | Nearly 11% | 11.4% over 50 m |
+
+The [2025 technical guide](https://cyclingcanada.ca/wp-content/uploads/2025/09/EN_Guide-Technique_2025_WEB.pdf#page=35)
+gives the turns and climb figures. [Cyclingnews](https://www.cyclingnews.com/race-homes/grand-prix-cycliste-de-montreal-2025/)
+reports the lap gain. [La Cordée](https://blog.lacordee.com/grimper-la-voie-camilien-houde/)
+reports a peak on a shorter 1.6 km definition of the climb. The race guide
+does not specify a maximum over the trainer’s exact 50 m window.
+The mapped road measures 12.591 km before resampling and corner
+simplification. Checking the carriageways, Remembrance junction and
+temporary turn against the course map left a 242 m difference in the
+ride. The model keeps the measured scale. This is a race-inspired lap,
+unsuitable for outdoor navigation. Virtual exports start at 38.5° N, 2.6° E
+in open water, clear of outdoor segments and the other bundled worlds.
+
+Side-street coverage is limited to the course corridor. Road widths and
+building heights are estimated where tags are sparse, and the skyline
+uses selected simplified footprints. Canopy candidates estimate crown
+locations and heights from the 2015 surface and terrain models. Tree
+species and individual stems are outside the scope of that survey extract.
+
+To refresh the inputs, follow the [course](../routes/sources/mont-royal/road.md),
+[street](../routes/sources/mont-royal/streets.md),
+[building](../routes/sources/mont-royal/buildings.md),
+[elevation](../routes/sources/mont-royal/dem.md) and
+[canopy](../routes/sources/mont-royal/canopy.md) notes, then run the route
+generator again. For credits, source licences and preview-frame visual
+references, see the [Mont-Royal attribution](../ASSETS-LICENSE.md#mont-royal-route-data-and-visual-references).
 
 ## One map, several routes
 

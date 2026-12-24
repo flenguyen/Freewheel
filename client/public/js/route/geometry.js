@@ -16,7 +16,7 @@ export function routeOffset(route, from, to) {
 }
 
 export class RouteGeometry {
-  /** @param {{id: string, name: string, lanes: number, seed: number, points: number[][], markers?: object[], map?: {id: string, seed: number}}} file */
+  /** @param {{id: string, name: string, lanes: number, seed: number, points: number[][], markers?: object[], scenery?: object, map?: {id: string, seed: number}}} file */
   constructor(file) {
     if (!Array.isArray(file.points) || file.points.length < 2) {
       throw new Error("a route needs at least two points");
@@ -25,6 +25,7 @@ export class RouteGeometry {
     this.name = file.name;
     this.lanes = file.lanes;
     this.seed = file.seed;
+    if (file.scenery) this.scenery = file.scenery;
     this.markers = file.markers ?? [];
     this.zones = Array.isArray(file.zones) ? file.zones : [];
     // A zones array, even an empty one, is the route's own scenery: no seeded defaults.

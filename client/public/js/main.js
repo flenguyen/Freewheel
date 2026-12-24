@@ -74,7 +74,7 @@ import { boardPosterPlan, ridePosterPlan } from "./view3d/posters/plan.js";
 import { MAX_BOARDS, cropWindow, prepareImage } from "./profile/myBoards.js";
 import { dragCrop, initialCrop, zoomCrop } from "./view/boardCrop.js";
 import { boardErrorKey, myBoardsLines, thumbSize } from "./view/myBoardsView.js";
-import { joinAtMetres } from "./ride/joinAt.js";
+import { joinAtMetres, joinRouteId } from "./ride/joinAt.js";
 import { inviteUrl, readInvite, shareInvite, withoutInvite } from "./ride/inviteLink.js";
 import { AfkPrompt } from "./ride/afkPrompt.js";
 import { defaultServerUrl } from "./net/protocol.js";
@@ -349,8 +349,8 @@ const writeSetting = (key, value) => {
  * The season to draw: `?season=autumn` (or the old `?biome=winter`) previews
  * one (not saved), else the rider's saved pick, else the calendar's.
  */
-function seasonState() {
-  return seasonFromLocation(location.search, { season: readSetting(SEASON_KEY), biome: readSetting(BIOME_KEY) }, new Date());
+function seasonState(routeId) {
+  return seasonFromLocation(location.search, { season: readSetting(SEASON_KEY), biome: readSetting(BIOME_KEY) }, new Date(), routeId);
 }
 
 /** The sky's weather for a view: clear, or with the daily setting today's roll for the map's season; `?weather=storm` previews one. */
@@ -462,6 +462,10 @@ function applySeason({ mode, season }) {
   app.seasonMode = mode;
   app.season = season;
   app.biome = biomeForSeason(season);
+  for (const picker of SEASON_PICKERS) {
+    const select = $(picker);
+    if (select) select.value = mode;
+  }
 }
 
 /** Fills the season pickers and binds them once. */
@@ -491,10 +495,6 @@ function setSeason(mode) {
   app.perfLog?.event(performance.now(), `season ${state.mode}`);
   applySeason(state);
   writeSetting(SEASON_KEY, state.mode);
-  for (const picker of SEASON_PICKERS) {
-    const select = $(picker);
-    if (select) select.value = state.mode;
-  }
   if (app.studio) return;
   if (app.view3d || rideWorldBuilding) rebuildRideWorld(app.viewMode === "map" ? null : app.viewMode);
   else if (app.view2d || ride2dBuilding) rebuildRide2d();
@@ -1049,9 +1049,10 @@ const app = {
   eventStartedAt: null,
   /** Text lines of an event's results, kept in the results list. */
   eventResults: null,
-  routeId: OPENED_INVITE?.routeId ?? readSetting(ROUTE_KEY),
+  routeId: joinRouteId(location.search, readSetting(ROUTE_KEY), OPENED_INVITE),
   pacerWkg: null,
   /** The season picker's choice (auto or a season), the season it shows now and the biome that goes with it; every client may pick its own (cosmetic only). */
+  seasonRouteId: null,
   seasonMode: seasonState().mode,
   season: seasonState().season,
   biome: biomeForSeason(seasonState().season),
@@ -2288,13 +2289,14 @@ function applyRoster(roster) {
   app.timeMode = TIME_MODES.includes(time) ? time : "day";
   $("time-mode").value = app.timeMode;
   app.pacerWkg = null;
-  app.routeId = readSetting(ROUTE_KEY);
+  app.routeId = joinRouteId(location.search, readSetting(ROUTE_KEY), app.invite);
   app.rideRouteId = app.routeId;
   if (app.trainer instanceof HeartRateTrainer) dropTrainer();
   app.rideMode = readSetting(RIDE_MODE_KEY);
   app.coachVoice = readSetting(COACH_VOICE_KEY) === "on";
   const season = app.season;
-  applySeason(seasonState());
+  app.seasonRouteId = null;
+  applySeason(seasonState(app.routeId));
   // The rider's own language wins over the browser's; the text is drawn again like after changeLanguage.
   initLocale({ storage: browserStorage(), languages: navigator.languages });
   fillSetupFields();
@@ -2523,6 +2525,12 @@ function renderStartMenu() {
 
   const routes = rideChoices();
   const selected = pickRoute(routes, app.routeId);
+  if (selected && !app.ride && app.seasonRouteId !== selected.id) {
+    app.seasonRouteId = selected.id;
+    const look = seasonState(selected.id);
+    // A URL preview was applied on load. Keep any subsequent manual choice.
+    if (!look.preview) applySeason(look);
+  }
   // Placeholders until the server first answers (or doesn't), so nothing jumps in.
   $("setup").classList.toggle("loading", !app.infoLoaded);
   $("routes-empty").hidden = routes.length > 0 || !app.infoLoaded;
@@ -3473,6 +3481,7 @@ async function joinRide(restored = null, suggested = null) {
   app.restored = restored;
 
   const route = pickRoute(rideChoices(), app.routeId);
+  const joinAt = restored || app.pendingEvent || app.invite ? null : joinAtMetres(location.search, route?.id);
   const inviteCode = !restored && !vehicleCode && !boardCode && !app.pendingEvent && app.invite?.routeId === route?.id ? app.invite?.code : undefined;
   const pacerWkg = restored || boardCode || inviteCode || app.pendingEvent ? null : app.pacerWkg;
   // Callbacks of this join check it is still the current ride.
@@ -3503,7 +3512,7 @@ async function joinRide(restored = null, suggested = null) {
     app.rideRoute = app.route;
     app.routes = new Map([[app.route.id, app.route]]);
     // The world is built, baked and warmed up before joining: the ride starts on its steady frames.
-    const start = joinAtMetres(location.search) ?? (restored?.snapshot.resumePoint?.routeId === app.route.id ? restored.snapshot.resumePoint.distanceM : 0);
+    const start = joinAt ?? (restored?.snapshot.resumePoint?.routeId === app.route.id ? restored.snapshot.resumePoint.distanceM : 0);
     const loaded = await loadRideWorld3d(ride, { device: deviceKind(app.trainer), startM: start });
     if (!loaded) return;
     // The map's routes: its riders all ride one world (#14), each on their own route; its junctions are where riders can turn (#15).
@@ -3519,7 +3528,6 @@ async function joinRide(restored = null, suggested = null) {
   app.connection = connection;
   if (app.trainer instanceof PaddleTrainer) app.trainer.setFtp(app.profile.ftp);
   if (app.trainer instanceof HeartRateTrainer) app.trainer.ftp = app.profile.ftp;
-  const joinAt = joinAtMetres(location.search);
   if (app.profile.buddyName && !app.studio && !route?.shared && !vehicleCode && !boardCode && !app.pendingEvent) {
     ride.buddy = ridingBuddy(app.profile.buddyName, await app.history.list(), Date.now());
     if (app.ride !== ride) return;
@@ -8186,7 +8194,7 @@ async function fetchRouteFile(id) {
     if (!file) throw new Error(t("gpx.error.storage"));
     return file;
   }
-  const response = await fetch(id ? `/api/route?id=${encodeURIComponent(id)}` : "/api/route");
+  const response = await fetch(id ? `/api/route?id=${encodeURIComponent(id)}` : "/api/route", { cache: "no-store" });
   if (!response.ok) throw new Error(t("join.error.route", { status: response.status }));
   return response.json();
 }

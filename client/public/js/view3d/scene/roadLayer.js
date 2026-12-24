@@ -16,7 +16,7 @@ import { createOwner } from "./tracker.js";
 
 /** Side (metres) of the square areas the road is cut into. */
 export const CELL = 500;
-const MARK_KINDS = new Set([ROAD_KIND.marking, ROAD_KIND.edge, ROAD_KIND.rut]);
+const MARK_KINDS = new Set([ROAD_KIND.marking, ROAD_KIND.edge, ROAD_KIND.rut, ROAD_KIND.yellow]);
 /** The surface sits just in front of the ground; marks and ruts in front of that. */
 const SURFACE_OFFSET = Object.freeze({ factor: -2, units: -4 });
 export const MARK_OFFSET = Object.freeze({ factor: -4, units: -8 });

@@ -29,6 +29,9 @@ pub struct RouteFile {
     /// An explicit empty list means "no scenery" and is passed on as such.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub zones: Option<Vec<ZoneFile>>,
+    /// Optional local terrain and scenery for the renderer. The simulation only uses points.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub scenery: Option<serde_json::Value>,
     /// The id of the OpenBikeNet track this route is shared on: riders of
     /// other apps ride it too, so it has no bots. Passed through unchanged.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -277,6 +280,20 @@ mod tests {
         assert_eq!(route.lanes(), 4);
         assert!(route.length() > 1500.0);
         assert_eq!(route.markers()[1].kind, MarkerKind::Sprint { length: 300.0 });
+    }
+
+    #[test]
+    fn local_scenery_round_trips_without_affecting_the_simulation() {
+        let mut json: serde_json::Value = serde_json::from_str(SAMPLE).unwrap();
+        let original = RouteFile::parse(SAMPLE).unwrap();
+        assert!(serde_json::to_value(&original).unwrap().get("scenery").is_none());
+        json["scenery"] = serde_json::json!({"kind": "mont-royal", "relief": [[23, 42]]});
+        let decorated = RouteFile::parse(&json.to_string()).unwrap();
+        assert_eq!(serde_json::to_value(&decorated).unwrap()["scenery"], json["scenery"]);
+        assert_eq!(
+            decorated.to_route().unwrap().length(),
+            original.to_route().unwrap().length()
+        );
     }
 
     #[test]

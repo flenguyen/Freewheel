@@ -87,13 +87,40 @@ export function openCog(buffer) {
       const x = (lon - originLon) / scaleX - 0.5;
       const y = (originLat - lat) / scaleY - 0.5;
       if (x < -0.5 || y < -0.5 || x > width - 0.5 || y > height - 0.5) return NaN;
-      const x0 = Math.floor(x);
-      const y0 = Math.floor(y);
-      const fx = x - x0;
-      const fy = y - y0;
-      const top = pixel(x0, y0) * (1 - fx) + pixel(x0 + 1, y0) * fx;
-      const bottom = pixel(x0, y0 + 1) * (1 - fx) + pixel(x0 + 1, y0 + 1) * fx;
-      return top * (1 - fy) + bottom * fy;
+      return bilinear(pixel, x, y);
+    },
+  };
+}
+
+function bilinear(pixel, x, y) {
+  const x0 = Math.floor(x);
+  const y0 = Math.floor(y);
+  const fx = x - x0;
+  const fy = y - y0;
+  const top = pixel(x0, y0) * (1 - fx) + pixel(x0 + 1, y0) * fx;
+  const bottom = pixel(x0, y0 + 1) * (1 - fx) + pixel(x0 + 1, y0 + 1) * fx;
+  return top * (1 - fy) + bottom * fy;
+}
+
+/** A regular WGS84 grid. The header bounds are sample centres, the first row is north. */
+export function openGrid(csv) {
+  const [header, ...lines] = csv.trim().split(/\r?\n/);
+  const { west, south, east, north, step } = Object.fromEntries(
+    [...header.matchAll(/(west|south|east|north|step)=(-?[\d.]+)/g)].map(([, key, value]) => [key, Number(value)]),
+  );
+  const rows = lines.map((line) => line.split(",").map((s) => s.trim() === "" ? NaN : Number(s)));
+  const width = 1 + Math.round((east - west) / step);
+  const height = 1 + Math.round((north - south) / step);
+  if (!(step > 0 && width > 1 && height > 1) || rows.length !== height ||
+      rows.some((row) => row.length !== width || !row.every(Number.isFinite))) {
+    throw new Error("Invalid elevation grid");
+  }
+  const pixel = (col, row) => rows[Math.min(row, height - 1)][Math.min(col, width - 1)];
+  return {
+    bounds: [west, south, east, north],
+    elevation(lat, lon) {
+      if (!(lon >= west && lon <= east && lat >= south && lat <= north)) return NaN;
+      return bilinear(pixel, (lon - west) / step, (north - lat) / step);
     },
   };
 }
