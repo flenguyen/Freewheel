@@ -85,6 +85,25 @@ test("the shadow box follows the focus", () => {
   assert.ok(Math.abs(world.sun.target.position.x - 500) < 4 && Math.abs(world.sun.target.position.z + 200) < 4);
 });
 
+test("the High sun map stays fixed across a subtexel change in focus height", () => {
+  const { world } = make();
+  world.update(frame({ focus: [0, 0, 0] }));
+  const target = world.sun.target.position.clone();
+  const axis = world.sun.position.clone().sub(target).normalize();
+  world.update(frame({ focus: [0, 0.012, 0] }));
+  const movement = world.sun.target.position.clone().sub(target);
+  assert.ok(movement.cross(axis).length() < 1e-9);
+  assert.equal(world.scene.children.filter((child) => child.isDirectionalLight).length, 1);
+});
+
+test("a tier change restores the Medium shadow bias", () => {
+  const { world } = make();
+  const fine = world.sun.shadow.normalBias;
+  world.setQuality(qualitySettings("medium"));
+  assert.ok(fine < world.sun.shadow.normalBias);
+  assert.equal(world.sun.shadow.normalBias, 0.35);
+});
+
 test("fog and exposure-free light colours come from the environment", () => {
   const { world } = make();
   assert.ok(Math.abs(world.scene.fog.density - day.fogDensity) < 1e-12);

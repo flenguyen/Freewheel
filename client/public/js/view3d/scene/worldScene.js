@@ -66,6 +66,7 @@ export function setSunPoint(index = null, { step = 4 } = {}) {
   SUN_POINTS.step = step;
 }
 export const SUN = Object.freeze({ distance: 1800, shadowHalf: 130, near: 10, far: 4000, bias: -0.00025, normalBias: 0.35 });
+const DETAIL_SHADOW = Object.freeze({ bias: -0.00012, normalBias: 0.12 });
 /**
  * Layers whose objects stay where they were built (their updates only show and hide them, pick a detail, or add new
  * ones): their world matrices are worked out once. Three still walks every object each frame, but one without
@@ -418,6 +419,7 @@ export function createWorldScene(world, { settings, track, stage = false }) {
   const weather = () => layers.find((layer) => layer.object.name === "weather");
   const keyDirection = new THREE.Vector3(0, 1, 0);
   const aim = new THREE.Vector3();
+  let shadowAxes;
   let shadowSize = 0;
   let shadowsOn = true;
   /** A cached shadow map's (`shadowCache`): where it was last drawn (null: to draw), and whether this frame draws it. */
@@ -454,6 +456,15 @@ export function createWorldScene(world, { settings, track, stage = false }) {
     else if (changed) dropHeld();
     current = next;
     shadowPlaced = null;
+    const bias = next.worldDetail ? DETAIL_SHADOW : SUN;
+    sun.shadow.bias = bias.bias;
+    sun.shadow.normalBias = bias.normalBias;
+    for (const point of points) {
+      if (!point) continue;
+      point.placed = null;
+      point.shadow.bias = bias.bias;
+      point.shadow.normalBias = bias.normalBias;
+    }
     const size = next.shadowMapSize;
     if (size !== shadowSize) {
       shadowSize = size;
@@ -517,8 +528,20 @@ export function createWorldScene(world, { settings, track, stage = false }) {
   const placeSun = (focus, half) => {
     const texel = shadowSize > 0 ? (2 * half) / shadowSize : 0;
     const snap = (v) => (texel > 0 ? Math.round(v / texel) * texel : v);
-    sun.target.position.set(snap(focus[0]), focus[1], snap(focus[2]));
+    const target = sun.target.position;
     aim.copy(keyDirection).add(sunJitter).normalize();
+    if (current.worldDetail && texel > 0) {
+      // The shadow camera sees sideways/up in the plane perpendicular to the light. Only snap in that plane.
+      shadowAxes ??= { basis: new THREE.Matrix4(), origin: new THREE.Vector3(), right: new THREE.Vector3(), up: new THREE.Vector3() };
+      const { basis, origin, right, up } = shadowAxes;
+      basis.lookAt(aim, origin, sun.shadow.camera.up);
+      right.setFromMatrixColumn(basis, 0);
+      up.setFromMatrixColumn(basis, 1);
+      target.fromArray(focus);
+      const x = target.dot(right);
+      const y = target.dot(up);
+      target.addScaledVector(right, snap(x) - x).addScaledVector(up, snap(y) - y);
+    } else target.set(snap(focus[0]), focus[1], snap(focus[2]));
     sun.position.copy(sun.target.position).addScaledVector(aim, SUN.distance);
     sun.target.updateMatrixWorld();
   };
