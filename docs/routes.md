@@ -162,8 +162,12 @@ Select **Mont-Royal** with `OPENRADLR_ROUTES_DIR=../routes` in `.env.dev`.
 The lap starts on Avenue du Parc. Ride up Voie Camillien-Houde, pass the
 belvédère on the left and descend Chemin Remembrance. The return takes in
 Polytechnique, Pagnuelo and a right-hand race turnaround before the line.
-City zones use the street-grid planner. A lookout clearing interrupts the
-mountain forest. The surrounding island and buildings are procedural.
+The 3D scene follows Montréal’s terrain, nearby streets and building
+footprints. Tree placement draws on LiDAR canopy estimates, with clearances
+at the lookout, race road and nearby streets. The Cartier Monument marks
+the Avenue du Parc start, and from the belvédère the city extends east below
+the climb. Road markings, the lookout, building façades and race-day
+spectators and barriers are drawn procedurally.
 
 Run `node tools/mont-royal.mjs` from the repository root to regenerate
 `routes/mont-royal.json` offline. The input files are in
@@ -172,7 +176,9 @@ The generator samples the DTM every 5 m along the centreline, including
 long straights between OSM nodes. It passes those heights through the GPX
 pipeline with 10 m spacing, Gaussian smoothing (σ = 25 m), a wrapped lap
 seam and the usual grade limiter. Its report measures the rounded file.
-The climb marker names the sustained climb found by the importer.
+The climb marker names the sustained climb found by the importer. The same
+command embeds a 20 m terrain grid plus the committed street, building and
+canopy extracts into the route file.
 
 | Measurement | Published reference | Ride |
 | --- | --- | --- |
@@ -194,12 +200,19 @@ ride. The model keeps the measured scale. This is a race-inspired lap,
 unsuitable for outdoor navigation. Virtual exports start at 38.5° N, 2.6° E
 in open water, clear of outdoor segments and the other bundled worlds.
 
-Roads © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright)
-([ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/)).
-Elevation from Natural Resources Canada’s Montréal 1 m DTM. Contains
-information licensed under the [Open Government Licence – Canada](https://open.canada.ca/en/open-government-licence-canada).
-See the [road](../routes/sources/mont-royal/road.md) and
-[elevation](../routes/sources/mont-royal/dem.md) notes to refresh the inputs.
+Side-street coverage is limited to the course corridor. Road widths and
+building heights are estimated where tags are sparse, and the skyline
+uses selected simplified footprints. Canopy candidates estimate crown
+locations and heights from the 2015 surface and terrain models. Tree
+species and individual stems are outside the scope of that survey extract.
+
+To refresh the inputs, follow the [course](../routes/sources/mont-royal/road.md),
+[street](../routes/sources/mont-royal/streets.md),
+[building](../routes/sources/mont-royal/buildings.md),
+[elevation](../routes/sources/mont-royal/dem.md) and
+[canopy](../routes/sources/mont-royal/canopy.md) notes, then run the route
+generator again. For credits, source licences and preview-frame visual
+references, see the [Mont-Royal attribution](../ASSETS-LICENSE.md#mont-royal-route-data-and-visual-references).
 
 ## One map, several routes
 

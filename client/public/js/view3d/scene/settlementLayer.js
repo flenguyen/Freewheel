@@ -22,6 +22,7 @@ import { FRONT_GAP, gardenOf } from "../../world/plan/settlements/plan.js";
 import { plotBikes, plotEdges } from "../../world/plan/settlements/dress.js";
 import { PATH_WIDTH, edgeParts, yardPath } from "../assets/buildings/cinematic/yard.js";
 import { BIKE_FRAMES, createVillageBikes } from "./villageBikes.js";
+import { mountMontBuildings } from "./montBuildings.js";
 
 /** A plot at least this big (metres) may carry a big house in a city. */
 const BIG_PLOT = Object.freeze({ width: 13, depth: 10.5 });
@@ -87,7 +88,7 @@ export function withYard(parts, { plot, fit, at, floor, heightOf, garden, edges,
 }
 
 /**
- * @param {{settlements: import("../../world/plan/settlements/plan.js").Settlement[]}} plan
+ * @param {{settlements: import("../../world/plan/settlements/plan.js").Settlement[], montBuildings?: {buildings: number[][]}}} plan
  * @param {{season?: string, settings: import("../quality.js").QualitySettings, uniforms: object, track: import("./tracker.js").Tracker["track"],
  *   facades?: import("../../three.js").Texture, ground?: {near: import("../../world/groundGrid.js").GroundGrid}}} options
  *   `ground` gives the height lamps and benches stand on and the sea level the quay and boats float on
@@ -100,6 +101,8 @@ export function createSettlementLayer(plan, { season = "summer", settings, unifo
   const reach = settings.buildings;
   const detail = settings.detail;
   const heightAt = ground && heightSampler(ground.near);
+  const mont = plan.montBuildings?.buildings?.length
+    ? mountMontBuildings(plan.montBuildings.buildings, { object, settings, uniforms, own, heightAt }) : null;
   const water = ground?.near.water;
   const turners = createTurners(object, materials.solid, own);
   const scratch = createScratch();
@@ -201,6 +204,7 @@ export function createSettlementLayer(plan, { season = "summer", settings, unifo
     object,
     settlements,
     update(frame) {
+      mont?.update(frame.camera);
       for (const entry of settlements) entry.lod.update(frame.camera);
       turners.update(frame, reach);
       grown?.update(frame);

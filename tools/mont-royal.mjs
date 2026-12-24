@@ -5,6 +5,7 @@ import { pathToFileURL } from "node:url";
 import { toLatLon } from "../client/public/js/route/geo.js";
 import { RouteGeometry, GRADE_WINDOW_M } from "../client/public/js/route/geometry.js";
 import { gpxToRoute, projectTrack, resample } from "../client/public/js/route/gpxImport.js";
+import { reliefGrid } from "./mont-land.mjs";
 import { openGrid } from "./dem.mjs";
 import { formatRoute } from "./format-route.mjs";
 
@@ -21,7 +22,7 @@ function roadTrack(points, dem) {
   return `<gpx><trk><trkseg>${track.join("\n")}</trkseg></trk></gpx>`;
 }
 
-export function buildCircuit({ points, anchors }, grid) {
+export function buildCircuit({ points, anchors }, grid, { buildings, streets, canopy }) {
   const { route } = gpxToRoute(roadTrack(points, openGrid(grid)), {
     id: "mont-royal",
     name: "Mont-Royal",
@@ -46,6 +47,8 @@ export function buildCircuit({ points, anchors }, grid) {
     { type: "city", from: 10100, to: 10600 },
     { type: "city", from: 11400, to: 11900 },
   ];
+  const [lon, lat] = points[0];
+  route.scenery = { kind: "mont-royal", relief: reliefGrid({ lon, lat }, openGrid(grid)), buildings, streets, canopy };
   return route;
 }
 
@@ -65,7 +68,11 @@ function report(file) {
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const read = (name) => readFileSync(new URL("../routes/sources/mont-royal/" + name, import.meta.url), "utf8");
-  const file = buildCircuit(JSON.parse(read("road.json")), read("dem.csv"));
+  const file = buildCircuit(JSON.parse(read("road.json")), read("dem.csv"), {
+    buildings: JSON.parse(read("buildings.json")),
+    streets: JSON.parse(read("streets.json")),
+    canopy: JSON.parse(read("canopy.json")),
+  });
   report(file);
   writeFileSync(new URL("../routes/mont-royal.json", import.meta.url), formatRoute(file));
 }

@@ -32,6 +32,7 @@ class Growing {
  * @property {Float32Array} uvs u, v per vertex
  * @property {Uint8Array} kinds what each vertex belongs to (the owner's table)
  * @property {Float32Array} shades brightness factor per vertex
+ * @property {boolean} [mappedAsphalt] preserve the planned surface colours on detailed roads
  * @property {Uint32Array} indices six per quad (two triangles, wound to face `facing`)
  */
 

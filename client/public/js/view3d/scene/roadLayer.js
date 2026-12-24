@@ -16,7 +16,7 @@ import { createOwner } from "./tracker.js";
 
 /** Side (metres) of the square areas the road is cut into. */
 export const CELL = 500;
-const MARK_KINDS = new Set([ROAD_KIND.marking, ROAD_KIND.edge, ROAD_KIND.rut]);
+const MARK_KINDS = new Set([ROAD_KIND.marking, ROAD_KIND.edge, ROAD_KIND.rut, ROAD_KIND.yellow]);
 /** The surface sits just in front of the ground; marks and ruts in front of that. */
 const SURFACE_OFFSET = Object.freeze({ factor: -2, units: -4 });
 export const MARK_OFFSET = Object.freeze({ factor: -4, units: -8 });
@@ -61,8 +61,8 @@ export function areaGeometries(strips, keep, palette, detailed = false) {
       // gravel kind, but their UVs span the whole drive, so they have no single outside edge.
       const shoulder = detailed && kind === ROAD_KIND.verge && uvs[n * 8 + 1] * uvs[n * 8 + 3] > 0;
       for (let k = 0; k < 4; k += 1) {
-        // The detailed asphalt varies continuously in the material, independent of the strip mesh.
-        const shade = detailed && kind === ROAD_KIND.asphalt ? 1 : strips.shades[q * 4 + k];
+        // The shader replaces random wear but keeps mapped resurfacing and tar seams.
+        const shade = detailed && kind === ROAD_KIND.asphalt && !strips.mappedAsphalt ? 1 : strips.shades[q * 4 + k];
         if (detail) {
           detail[n * 8 + k * 2] = kind;
           detail[n * 8 + k * 2 + 1] = Number(shoulder && (k === 1 || k === 2));

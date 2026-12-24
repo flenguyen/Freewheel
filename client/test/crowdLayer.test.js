@@ -83,3 +83,25 @@ test("dispose frees everything", () => {
   layer.dispose();
   assert.equal(tracker.live(), 0);
 });
+
+test("race-wrap panels and their supports draw even without visible spectators", () => {
+  const { layer, tracker } = make({
+    furniture: { panels: [{ a: [0, 0, 0], b: [3.2, 0.3, 0], wrap: "snow" }] },
+  });
+  const cloth = layer.object.getObjectByName("race-wrap-snow");
+  assert.ok(cloth);
+  assert.ok(layer.object.getObjectByName("race-panel-supports"));
+  cloth.geometry.computeBoundingBox();
+  assert.ok(cloth.geometry.boundingBox.max.y > 1.2);
+  layer.dispose();
+  assert.equal(tracker.live(), 0);
+});
+
+test("Mont-Royal flag bearers use a separate red and white flag mesh", () => {
+  const { layer, mesh } = make({
+    crowd: { figure: "person", people: [{ ...person(0, [0.2, 0.3, 0.4]), style: 0, raceFlag: true }] },
+  });
+  layer.update({ crowd: [entry(0, { flagSwing: 0.4 })] });
+  assert.equal(mesh("crowd-race-flags")?.count, 1);
+  assert.equal(mesh("crowd-flags").count, 0);
+});
