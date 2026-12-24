@@ -67,3 +67,25 @@ test("the transferred Montréal scene builds every layer and releases its resour
   scene.dispose();
   assert.equal(tracker.live(), 0);
 });
+
+test("the lookout has a view over the low growth beyond its railing", () => {
+  const { center, right, forward } = roadFrame(route, 1880);
+  for (const trees of Object.values(world.plan.trees)) {
+    for (let i = 0; i < trees.length; i += 5) {
+      const x = trees[i] - center[0], z = trees[i + 2] - center[2];
+      const across = -x * right[0] - z * right[2];
+      const along = x * forward[0] + z * forward[2];
+      if (Math.abs(along) < 38 && across > 30 && across < 68) {
+        assert.ok(trees[i + 1] + 11 * trees[i + 4] < center[1] - 2, "blocked sightline at " + across);
+      }
+    }
+  }
+});
+
+test("street trees stay narrow enough to leave sky above the riding lane", () => {
+  const trees = world.plan.trees.broadleaf;
+  for (let i = 0; i < trees.length; i += 5) {
+    const nearest = world.terrain.roadAt(trees[i], trees[i + 2]);
+    if (nearest && nearest.gap < 22) assert.ok(trees[i + 4] <= 1.66);
+  }
+});

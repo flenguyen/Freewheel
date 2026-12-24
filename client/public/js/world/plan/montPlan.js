@@ -31,6 +31,15 @@ function clear(masks, x, z) {
 export function montPlan(route, terrain, bounds, groundAt, detail) {
   const masks = surfaceMasks(route, terrain.index, bounds);
   const wood = {}, verge = {};
+  // Keep the view from the centre of the belvédère open over a belt of shorter growth.
+  const lookout = roadFrame(route, 1880);
+  function inView(x, z, height) {
+    const dx = x - lookout.center[0], dz = z - lookout.center[2];
+    const across = -dx * lookout.right[0] - dz * lookout.right[2];
+    if (across < 26 || across > 135) return false;
+    const along = dx * lookout.forward[0] + dz * lookout.forward[2];
+    return Math.abs(along) < 45 + across * 0.22 && groundAt(x, z) + height > lookout.center[1] - 0.13 * across;
+  }
   const place = (list, kind, x, z, scale) => {
     (list[kind] ??= []).push(x, groundAt(x, z) - 0.1, z, placeLot(z, x) * 2 * Math.PI, scale);
   };
@@ -40,8 +49,15 @@ export function montPlan(route, terrain, bounds, groundAt, detail) {
     if (road && road.gap < montRoadClearance(road.along, road.side)) continue;
     if ((!road || road.gap > 75) && placeLot(x, z) > FAR_SHARE[detail]) continue;
     const seed = placeLot(x + 27, z - 5);
-    const kind = seed < 0.12 ? "birch" : "broadleaf";
-    const size = Math.min(2.15, Math.max(0.62, height / 10));
+    if (inView(x, z, Math.max(7, height * 1.12))) {
+      place(verge, "bush", x, z, 1 + seed);
+      continue;
+    }
+    // Match model heights and rein in the spreading crowns closest to the street.
+    const kind = seed < 0.06 ? "poplar" : seed < 0.32 ? "birch" : "broadleaf";
+    const modelHeight = kind === "poplar" ? 14.65 : kind === "birch" ? 10.66 : 9.95;
+    const limit = kind === "broadleaf" && road?.gap < 25 ? 1.35 + 0.3 * seed : 2.05;
+    const size = Math.min(limit, Math.max(0.62, height / modelHeight));
     place(wood, kind, x, z, size);
     // Low growth along the mountain cut fills the space under the high crowns.
     if (!road || road.gap > 28 || road.along < 570 || road.along > 3930) continue;
