@@ -7092,7 +7092,6 @@ body.working-out #paddles {
   }
 
   .nearby .rider.me { padding-inline-start: 6px; }
-  .nearby .rider:nth-child(n + 3 of .rider:not(.me)) { display: none; }
 
   .ride[data-layout="broadcast"] .canvas-minimap {
     top: 136px;
@@ -7205,7 +7204,6 @@ body.working-out #paddles {
   }
 
   .ride[data-layout="broadcast"] .nearby :is(.rider, .nearby-head) { font-size: 11px; }
-  .ride[data-layout="broadcast"] .nearby .rider:nth-child(n + 3 of .rider:not(.me)) { display: none; }
 
   .ride[data-layout="broadcast"] .hud-notices {
     left: calc(2 * var(--gap) + 64px + min(202px, 33%));

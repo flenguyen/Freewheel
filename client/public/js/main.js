@@ -8678,6 +8678,9 @@ function renderRiderLists(me) {
   $("bot-heading").hidden = $("bot-list").hidden = sections.bots.length === 0;
 }
 
+// Trim by distance before sorting the visible rows into road order.
+const compactBroadcast = matchMedia("(max-width: 760px) and (orientation: portrait), (max-height: 500px) and (orientation: landscape)");
+
 function updatePanels() {
   const me = myRider(app.state.riders);
   if (!me) return;
@@ -8687,7 +8690,7 @@ function updatePanels() {
   if (!$("social").hidden && !app.riderListTap?.held) renderRiderLists(me);
   renderOnline();
   renderGoalLine();
-  if (app.layout === "broadcast") renderRiderList($("hud-nearby"), nearbyRiders(me, app.state.riders, app.route, 7), app.riderId);
+  if (app.layout === "broadcast") renderRiderList($("hud-nearby"), nearbyRiders(me, app.state.riders, app.route, compactBroadcast.matches ? 3 : 7), app.riderId);
   const race = app.state.race;
   // Event results stay until the next race is called.
   if (race.phase === "countdown") {

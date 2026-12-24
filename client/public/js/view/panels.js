@@ -23,7 +23,9 @@ function withGaps(me, riders, route) {
  * the rows that are left. Each group runs from furthest ahead to furthest behind.
  */
 export function nearbyRiders(me, riders, route, limit = 9) {
-  const entries = withGaps(me, riders, route).sort(nearestFirst);
+  // At the start line more riders can tie at zero than there are rows.
+  const entries = withGaps(me, riders, route).sort((a, b) =>
+    nearestFirst(a, b) || Number(b.rider.id === me.id) - Number(a.rider.id === me.id));
   const humans = entries.filter((e) => !e.rider.is_bot).slice(0, limit);
   const bots = entries.filter((e) => e.rider.is_bot).slice(0, limit - humans.length);
   return [...humans.sort(aheadFirst), ...bots.sort(aheadFirst)];
