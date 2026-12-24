@@ -854,5 +854,5 @@ test("a lookout reserves a clearing beside the road only at a valid distance", (
   const clearings = lookoutClearings(road, resolveZones(road));
   assert.equal(clearings.length, 1);
   const [{ x, z, radius }] = clearings;
-  assert.ok(Math.abs(x - 150) < 1 && z > 0 && radius > z, "the opening reaches the edge of the road on the right");
+  assert.ok(Math.abs(x - 150) < 1 && z < 0 && radius > -z, "the opening reaches the edge of the road on the left");
 });

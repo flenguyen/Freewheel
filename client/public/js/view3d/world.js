@@ -209,11 +209,11 @@ export function worldOverview(terrain, sea, cell = 100) {
   return { center, radius, sea, grid: { x0, z0, cell, columns, rows: columns, heights } };
 }
 
-/** Open the view on the rider’s right, leaving the uphill side wooded. */
+/** Open the view on the rider’s left, leaving the uphill side wooded. */
 export function lookoutClearings(route, { lookouts = [] }) {
   return lookouts.map(({ at }) => {
     const { center, right } = roadFrame(route, at);
-    return { x: center[0] + 48 * right[0], z: center[2] + 48 * right[2], radius: 56 };
+    return { x: center[0] - 48 * right[0], z: center[2] - 48 * right[2], radius: 56 };
   });
 }
 
