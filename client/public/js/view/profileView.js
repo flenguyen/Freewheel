@@ -30,8 +30,9 @@ export function drawProfile(canvas, view) {
 }
 
 /** The elevation profile on a prepared 2D context of `width` × `height` CSS pixels. */
-export function paintProfile(ctx, width, height, { route, riders, myId, colors }) {
-  const scale = profileScale(route, width, height);
+export function paintProfile(ctx, width, height, { route, riders, myId, colors, hud = false }) {
+  const compact = hud && height < 66;
+  const scale = profileScale(route, width, height, compact ? { top: 6, bottom: 15, left: 8, right: 8 } : undefined);
   const samples = Math.max(2, Math.floor(width / 2));
 
   // Climb and sprint segments.
@@ -42,6 +43,10 @@ export function paintProfile(ctx, width, height, { route, riders, myId, colors }
     const x0 = scale.x(marker.distance);
     const x1 = scale.x(Math.min(route.length - 0.01, marker.distance + length));
     ctx.fillRect(x0, scale.padding.top, Math.max(2, x1 - x0), scale.baseline - scale.padding.top);
+    if (hud) {
+      ctx.fillStyle = marker.type === "climb" ? colors.me : colors.human;
+      ctx.fillRect(x0, scale.padding.top, Math.max(2, x1 - x0), 2);
+    }
   }
 
   // Terrain.
@@ -55,7 +60,7 @@ export function paintProfile(ctx, width, height, { route, riders, myId, colors }
   ctx.closePath();
   ctx.fillStyle = colors.terrain;
   ctx.fill();
-  ctx.strokeStyle = colors.terrainEdge;
+  ctx.strokeStyle = hud ? colors.text : colors.terrainEdge;
   ctx.lineWidth = 1.5;
   ctx.stroke();
 
@@ -69,8 +74,8 @@ export function paintProfile(ctx, width, height, { route, riders, myId, colors }
   ctx.setLineDash([]);
 
   // Distance ticks every km (or mile).
-  ctx.fillStyle = colors.muted;
-  ctx.font = "11px system-ui, sans-serif";
+  ctx.fillStyle = hud ? colors.text : colors.muted;
+  ctx.font = `${compact ? 10 : 11}px system-ui, sans-serif`;
   ctx.textAlign = "center";
   const unitM = getUnits() === "imperial" ? 1609.344 : 1000;
   const every = tickEvery(route.length / unitM, scale.x(unitM) - scale.x(0));
@@ -124,11 +129,11 @@ export function drawUpcoming(canvas, { route, distance, ahead = 2000, colors }) 
   for (const s of samples) ctx.lineTo(x(s.along), y(s.elevation));
   ctx.lineTo(x(ahead), height);
   ctx.closePath();
-  ctx.fillStyle = "rgba(255, 255, 255, 0.16)";
+  ctx.fillStyle = "rgba(255, 255, 255, 0.19)";
   ctx.fill();
   ctx.beginPath();
   samples.forEach((s, i) => (i === 0 ? ctx.moveTo(x(s.along), y(s.elevation)) : ctx.lineTo(x(s.along), y(s.elevation))));
-  ctx.strokeStyle = "rgba(255, 255, 255, 0.7)";
+  ctx.strokeStyle = colors.text;
   ctx.lineWidth = 2;
   ctx.stroke();
 
@@ -136,4 +141,7 @@ export function drawUpcoming(canvas, { route, distance, ahead = 2000, colors }) 
   ctx.arc(x(0), y(samples[0].elevation), 5, 0, Math.PI * 2);
   ctx.fillStyle = colors.me;
   ctx.fill();
+  ctx.strokeStyle = colors.text;
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
 }

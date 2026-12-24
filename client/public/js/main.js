@@ -134,11 +134,13 @@ import {
   formatPosition,
   formatTimeGap,
   gaugeFraction,
+  gradeReadout,
   nextLayoutChoice,
   nextMarker,
   powerZone,
   raceStanding,
   segmentLine,
+  showSegmentBanner,
   splitLabel,
   splitLine,
 } from "./view/hud.js";
@@ -6496,13 +6498,15 @@ function milestoneText(milestone) {
 /** The banner across the top for a few seconds; earned achievements come after the milestones, each with a badge. */
 function showMilestone(text, achievementIds = []) {
   const banner = $("milestone-banner");
-  banner.textContent = text;
+  banner.replaceChildren();
+  if (text) banner.append(textElement("span", text));
   for (const id of achievementIds) {
-    if (banner.childNodes.length) banner.append(" · ");
-    const unlocks = unlockLine(id);
-    const entry = textElement("span", [t("achievement.banner", { name: t(`achievement.${id}.name`) }), unlocks].filter(Boolean).join(" · "));
+    const entry = document.createElement("span");
     entry.className = "achievement-entry";
-    entry.prepend(achievementBadge(id));
+    const label = textElement("span", t("achievement.banner", { name: t(`achievement.${id}.name`) }));
+    const unlocks = unlockLine(id);
+    if (unlocks) label.append(textElement("small", unlocks));
+    entry.append(achievementBadge(id), label);
     banner.append(entry);
   }
   banner.hidden = false;
@@ -8059,6 +8063,9 @@ function renderTraining({ simulated }) {
   const erg = training.holdsPower;
   const heart = training.mode === "heart";
   const running = Boolean(training.workout);
+  $("ride").dataset.workoutActive = String(running);
+  $("workout-target-tile").hidden = !running && !erg;
+  $("training-actions").hidden = !running;
   $("mode-sim").setAttribute("aria-pressed", String(!erg));
   $("mode-erg").setAttribute("aria-pressed", String(erg && !heart));
   $("mode-heart").setAttribute("aria-pressed", String(heart));
@@ -8710,6 +8717,7 @@ function updatePanels() {
   renderJunction(race, me);
 
   app.standing = raceStanding(race, app.state.riders, app.riderId, app.route.length);
+  $("ride").dataset.raceActive = String(Boolean(app.standing));
   updateLayout();
   renderRaceLists(app.layout === "race" ? app.standing : null);
   $("race-groups-panel").hidden = !app.standing;
@@ -8840,7 +8848,7 @@ function frame() {
   // Only the canvases of the visible layout are drawn.
   const layout = app.layout;
   if (layout === "broadcast") {
-    drawProfile($("profile"), { route: app.route, riders, myId: app.riderId, colors });
+    drawProfile($("profile"), { route: app.route, riders, myId: app.riderId, colors, hud: true });
     drawMinimap($("minimap"), { route: app.route, riders, myId: app.riderId, colors });
   } else if (layout === "cockpit" && me) {
     drawUpcoming($("upcoming"), { route: app.route, distance: me.distance, ahead: 2000, colors });
@@ -8862,7 +8870,10 @@ function frame() {
   hud.set("cadence", Number.isFinite(cadence) ? Math.round(cadence) : "–");
   hud.set("hr", Number.isFinite(heartRate) ? Math.round(heartRate) : "–");
   hud.set("speed", formatSpeed(me?.speed ?? 0));
-  hud.set("grade", `${me ? formatGrade(app.route.gradeAt(me.distance)) : formatGrade(0)} %`);
+  const { sign: gradeSign, value: grade } = gradeReadout(me ? app.route.gradeAt(me.distance) : 0);
+  hud.set("grade", grade);
+  const ride = $("ride");
+  if (ride.dataset.grade !== gradeSign) ride.dataset.grade = gradeSign;
   hud.set("distance", formatDistance(app.rideDistance));
   // The ride time stands still while paused.
   const clock = app.pausedFrom ?? time;
@@ -8878,10 +8889,10 @@ function frame() {
   const marker = me ? nextMarker(app.route, me.distance, 3000) : null;
   hud.set("next-marker", markerText(marker));
   const banner = $("marker-banner");
-  const showBanner = layout === "race" && marker !== null && (marker.inside || marker.inM <= 1000);
+  const showBanner = showSegmentBanner(layout, marker);
   banner.hidden = !showBanner;
   if (showBanner) {
-    banner.classList.toggle("climb", marker.type === "climb");
+    if (banner.dataset.segment !== marker.type) banner.dataset.segment = marker.type;
     hud.set("banner-label", marker.inside ? t("ride.markerBanner", { label: marker.label }) : marker.label);
     hud.set("banner-distance", formatLength(marker.inM));
   }

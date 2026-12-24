@@ -43,8 +43,12 @@ export function paintMinimap(ctx, width, height, { route, riders, myId, colors }
     else ctx.lineTo(p.x, p.y);
   });
   ctx.strokeStyle = colors.road;
-  ctx.lineWidth = 6;
+  ctx.lineWidth = 7;
   ctx.lineJoin = "round";
+  ctx.lineCap = "round";
+  ctx.stroke();
+  ctx.strokeStyle = colors.text;
+  ctx.lineWidth = 2.5;
   ctx.stroke();
 
   const start = project(route.positionAt(0));
