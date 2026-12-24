@@ -99,6 +99,14 @@ test("the High sun map stays fixed across a subtexel change in focus height", ()
   assert.equal(world.scene.children.filter((child) => child.isDirectionalLight).length, 1);
 });
 
+test("High keeps the depth and normal shadow offsets under seven centimetres at the road", () => {
+  const { world } = make();
+  const { bias, normalBias, camera } = world.sun.shadow;
+  assert.ok(Math.abs(bias) * (camera.far - camera.near) < 0.07);
+  assert.ok(normalBias < 0.07);
+  world.dispose();
+});
+
 test("a tier change restores the Medium shadow bias", () => {
   const { world } = make();
   const fine = world.sun.shadow.normalBias;

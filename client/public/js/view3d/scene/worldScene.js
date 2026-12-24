@@ -66,7 +66,8 @@ export function setSunPoint(index = null, { step = 4 } = {}) {
   SUN_POINTS.step = step;
 }
 export const SUN = Object.freeze({ distance: 1800, shadowHalf: 130, near: 10, far: 4000, bias: -0.00025, normalBias: 0.35 });
-const DETAIL_SHADOW = Object.freeze({ bias: -0.00012, normalBias: 0.12 });
+// With this shadow frustum, the detailed depth and normal offsets are each about six centimetres.
+const DETAIL_SHADOW = Object.freeze({ bias: -0.000016, normalBias: 0.06 });
 /**
  * Layers whose objects stay where they were built (their updates only show and hide them, pick a detail, or add new
  * ones): their world matrices are worked out once. Three still walks every object each frame, but one without
