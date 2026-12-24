@@ -3,7 +3,7 @@ import { box, colour, merge, orientedBox } from "../assets/geom.js";
 
 const THEMES = {
   snow: { base: "#f2f3ed", text: "#17374e", accent: "#116596", label: "MONTRÉAL", sub: "CAMILLIEN-HOUDE" },
-  blue: { base: "#15608c", text: "#f5fafb", accent: "#8acbdf", label: "QUÉBEC", sub: "GRAND PRIX CYCLISTE" },
+  blue: { base: "#15608c", text: "#f5fafb", accent: "#8acbdf", label: "QUÉBEC", sub: "GRAND PRIX CYCLISTE" }, // i18n-ok French lettering printed on the course barrier.
   navy: { base: "#182c45", text: "#f5f6f2", accent: "#62afce", label: "MONT-ROYAL", sub: "MONTRÉAL  ·  CIRCUIT" },
 };
 
