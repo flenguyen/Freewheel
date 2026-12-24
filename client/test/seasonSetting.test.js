@@ -35,3 +35,19 @@ test("the season picker lists auto and the four seasons in order", () => {
   assert.deepEqual(choices.map((c) => c.id), ["auto", "spring", "summer", "autumn", "winter"]);
   assert.deepEqual(choices.map((c) => c.label), ["season.auto", "season.spring", "season.summer", "season.autumn", "season.winter"]);
 });
+
+const winterDay = new Date(2026, 11, 24);
+
+test("Mont-Royal opens in race-day foliage until a rider selects a season", () => {
+  const saved = { season: null, biome: null };
+  assert.deepEqual(seasonFromLocation("", saved, winterDay, "mont-royal"), { mode: "summer", season: "summer", preview: false });
+  assert.equal(seasonFromLocation("", saved, winterDay, "rolling-hills").season, "winter");
+});
+
+test("an explicit season, calendar mode or legacy winter still wins on Mont-Royal", () => {
+  for (const saved of [{ season: "winter" }, { season: "auto" }, { biome: "winter" }]) {
+    assert.equal(seasonFromLocation("", saved, winterDay, "mont-royal").season, "winter");
+  }
+  assert.equal(seasonFromLocation("?season=autumn", {}, winterDay, "mont-royal").season, "autumn");
+  assert.equal(seasonFromLocation("?season=auto", {}, winterDay, "mont-royal").season, "winter");
+});

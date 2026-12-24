@@ -169,6 +169,15 @@ the Avenue du Parc start, and from the belvédère the city extends east below
 the climb. Road markings, the lookout, building façades and race-day
 spectators and barriers are drawn procedurally.
 
+The first ride uses summer foliage unless you have chosen a season.
+Choosing Auto explicitly follows the calendar. Other courses retain their
+usual defaults. To start alongside the spectators in the 3D simulator, open
+`/?route=mont-royal&at=1118&season=summer&weather=clear` and choose Simulator.
+Try 751 m for the first barriers or 1900 m for the upper cutting. The full
+lap still starts on Avenue du Parc. The menu honours the linked route over a
+saved pick. Selecting a different course drops the linked distance. A
+distance on its own still applies to the course you choose.
+
 Run `node tools/mont-royal.mjs` from the repository root to regenerate
 `routes/mont-royal.json` offline. The input files are in
 [`routes/sources/mont-royal/`](../routes/sources/mont-royal/).

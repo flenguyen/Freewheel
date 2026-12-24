@@ -122,11 +122,14 @@ export function biomeForSeason(season) {
  * @param {string} search `location.search`
  * @param {{season?: string|null, biome?: string|null}} stored
  * @param {Date} date
+ * @param {string} [routeId] selected course for the initial look
  * @returns {{mode: string, season: Season, preview: boolean}}
  */
-export function seasonFromLocation(search, stored, date) {
+export function seasonFromLocation(search, stored, date, routeId) {
   const params = new URLSearchParams(search);
   const asked = params.get("season") ?? params.get("biome") ?? "";
-  const mode = SEASON_MODES.includes(asked) ? asked : seasonSetting(stored);
+  // Use the race-day canopy on first visit. Explicit Auto still follows the calendar.
+  const raceDay = routeId === "mont-royal" && !stored?.season && stored?.biome !== "winter";
+  const mode = SEASON_MODES.includes(asked) ? asked : raceDay ? "summer" : seasonSetting(stored);
   return { mode, season: resolveSeason(mode, date), preview: mode === asked };
 }
