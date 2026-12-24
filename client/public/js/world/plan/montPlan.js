@@ -72,6 +72,9 @@ export function montPlan(route, terrain, bounds, groundAt, detail) {
   }
   const packed = (group) => Object.fromEntries(Object.entries(group).map(([kind, sites]) => [kind, Float32Array.from(sites)]));
   return {
+    // Short batches keep trees behind tight bends out of the draw. Beyond the
+    // shadow box, hand the dense forest to the locally baked atlas earlier.
+    plantCell: 110, treeSwitch: 165,
     masks, trees: packed(wood), roadside: packed(verge), montBuildings: route.scenery.buildings,
     settlements: [], farms: [], fields: [], islands: [], landmarks: [], turbines: [],
     landUse: { parcels: [] }, landRows: {}, scrub: {}, landEdges: { wall: new Float32Array(), hedge: new Float32Array() },
