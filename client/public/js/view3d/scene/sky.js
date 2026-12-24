@@ -32,11 +32,22 @@ const VERTEX = "varying vec3 vD; void main(){ vD = position; vec4 p = projection
 
 const FRAGMENT = `uniform vec3 uTop,uHorizon,uBottom,uSunDir,uMoonDir,uSunColor; uniform vec3 uFogColor; uniform float uNight,uStars,uTime,uDay,uCloudAmt,uCloudy,uFogDensity,uFar; varying vec3 vD;
   ${NOISE_GLSL}
+  #ifdef SKY_SCATTER
+    uniform float uDirect;
+  #endif
   float h3(vec3 p){ p=fract(p*0.3183099+.1); p*=17.0; return fract(p.x*p.y*p.z*(p.x+p.y+p.z)); }
   void main(){ vec3 d = normalize(vD); float h = d.y;
     vec3 col = mix(uHorizon, uTop, pow(clamp(h,0.,1.), 0.55));
     col = mix(col, uBottom, smoothstep(0.0, -0.12, h));
     float sd = max(dot(d, uSunDir), 0.0);
+    #ifdef SKY_SCATTER
+      // The sunlit arc sits above the horizon. The haze band below still meets the sea exactly.
+      float forwardLight = sd*sd*sd;
+      float lowSun = 1.0 - smoothstep(0.1, 0.7, uSunDir.y);
+      float air = uDirect*(1.0 - smoothstep(0.0, 0.65, h));
+      col *= mix(vec3(1.0), vec3(0.77,0.91,1.0), uDirect*(1.0-forwardLight));
+      col += air*uSunColor*forwardLight*(0.16 + 0.42*lowSun);
+    #endif
     if(uStars > 0.01){
       vec3 p = d*260.0; vec3 c = floor(p); float r = h3(c);
       if(r > 0.993){ vec3 f = fract(p)-0.5; float s = 1.0 - smoothstep(0.0, 0.16, length(f));
@@ -57,6 +68,13 @@ const FRAGMENT = `uniform vec3 uTop,uHorizon,uBottom,uSunDir,uMoonDir,uSunColor;
       col = mix(col, vec3(1.0, 0.98, 0.96)*mix(0.4, 1.0, uDay) + uSunColor*0.1, cr*uCloudAmt*(1.0 - uCloudy*0.5));
       vec3 cc = mix(uHorizon*0.9 + vec3(0.06), vec3(1.0, 0.98, 0.95), 0.55*uDay) * mix(0.25, 1.0, uDay) * lit * mix(1.0, 0.62, uCloudy);
       cc += uSunColor*pow(max(dot(d, uSunDir), 0.0), 8.0)*0.25;
+      #ifdef SKY_SCATTER
+        // Reuse the second density tap to find the illuminated rim. Thick cores keep a cool underside.
+        float rim = (1.0-c)*smoothstep(-0.05,0.08,n-n2);
+        vec3 core = mix(cc, cc*vec3(0.58,0.72,0.94), c*(1.0-belly));
+        vec3 silver = uSunColor*(0.38 + 1.5*forwardLight)*rim;
+        cc = mix(cc, core + silver, uDirect);
+      #endif
       col = mix(col, cc, c*uCloudAmt);
     }
     float hh = clamp(${HAZE.k.toFixed(3)}*pow(uFogDensity*uFar, 2.0), ${HAZE.min.toFixed(3)}, ${HAZE.max.toFixed(3)});
@@ -91,8 +109,10 @@ export function createSky({ uniforms, track, settings = null }) {
     uFogDensity: { value: 0 },
     uFar: { value: 9000 },
   };
+  const defines = settings?.worldDetail ? { SKY_SCATTER: 1 } : {};
+  if (settings?.worldDetail) shader.uDirect = { value: 0 };
   const geometry = own(new THREE.SphereGeometry(SKY.radius, 48, 24));
-  const material = own(new THREE.ShaderMaterial({ uniforms: shader, vertexShader: VERTEX, fragmentShader: FRAGMENT, side: THREE.BackSide, depthWrite: false, fog: false }));
+  const material = own(new THREE.ShaderMaterial({ defines, uniforms: shader, vertexShader: VERTEX, fragmentShader: FRAGMENT, side: THREE.BackSide, depthWrite: false, fog: false }));
   const mesh = new THREE.Mesh(geometry, material);
   mesh.name = "sky";
   mesh.frustumCulled = false;
@@ -122,6 +142,7 @@ export function createSky({ uniforms, track, settings = null }) {
       shader.uFogColor.value.setRGB(...env.fogColor);
       shader.uFogDensity.value = env.fogDensity;
       shader.uCloudy.value = env.overcast ?? SKY.cloudiness;
+      if (shader.uDirect) shader.uDirect.value = shader.uDay.value * (1 - shader.uCloudy.value);
     },
     dispose() {
       disposeAll();
