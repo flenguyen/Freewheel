@@ -54,6 +54,11 @@ import { mergeStrips } from "../world/plan/strips.js";
 import { buildBridges } from "./bridges.js";
 import { buildRoadPosts } from "./roadPosts.js";
 import { roadStyle } from "./roadStyle.js";
+import { montTerrain } from "../world/plan/montTerrain.js";
+import { montPlan } from "../world/plan/montPlan.js";
+import { montRoad } from "../world/plan/montRoad.js";
+import { montRace } from "./montRace.js";
+import { heightSampler } from "./scene/grassField.js";
 
 /** Box (world x/z) around the island's coast, with some sea around it. */
 function islandBox(island, sea = 60) {
@@ -94,7 +99,7 @@ export function groundExtent(terrain, { margin = 450, cell = 16, horizon = 4200 
 }
 
 /** Metres between the near ground mesh's vertices. */
-const nearCell = (ground) => (ground.huge ? 144 : 16);
+const nearCell = (ground) => ground.cell ?? (ground.huge ? 144 : 16);
 
 /**
  * The ground as grids for the worker's typed-array hand-over: a fine one over
@@ -281,6 +286,39 @@ const DEFAULT_RIVER = Object.freeze([0.22, 0.45, 0.6]);
 const CAFE_STYLE = Object.freeze({ "valley-cafe": "valley", "forge-hut": "hut", "hill-cafe": "hilltop", "beach-cafe": "beach" });
 const LONG = Object.freeze({ trees: 0.12, ground: 0.1, roadStep: 8, markingStep: 6, railGrade: 6, railStep: 8 });
 
+/** Build this standalone course with the same scene contract as the generated worlds. */
+function montWorld(route, biome, season, detail) {
+  const { relief } = route.scenery;
+  const terrain = montTerrain(route, relief);
+  const extent = groundExtent(terrain, { cell: 8 });
+  extent.cell = 8;
+  extent.bounds = {
+    x0: relief.x0, z0: relief.z0,
+    x1: relief.x0 + (relief.heights[0].length - 1) * relief.cell,
+    z1: relief.z0 + (relief.heights.length - 1) * relief.cell,
+  };
+  const ground = buildGroundGrids(terrain, extent, { season, long: false });
+  const drawnHeight = heightSampler(ground.near);
+  const plan = montPlan(route, terrain, extent.bounds, drawnHeight, detail);
+  ground.paint = shadeLandPaint(paintLandUse([], { bounds: extent.bounds, season }), shadeCasters(plan));
+  const { strips, furniture } = montRoad(route, terrain, { drawnHeight });
+  const race = montRace(route, terrain, { drawnHeight, detail: detail === "high" || detail === "ultra" });
+  const finish = buildSpectators(route, { ...terrain, height: drawnHeight }, { seed: route.seed, biome });
+  const start = ([x, , z]) => Math.hypot(x, z) < 32;
+  const riverStyle = { color: [...DEFAULT_RIVER], alpha: 0.85, ice: null };
+  return {
+    biome: biome.id, season, detail, terrain, zones: resolveZones(route), plan,
+    cafes: [], cafeSites: [], gyms: [], studio: null, boards: [],
+    ground, waterLevel: extent.water, overview: worldOverview(terrain, extent.water),
+    clouds: planClouds({ seed: route.seed, center: terrain.index.center, meanElevation: terrain.index.meanElevation, style: biome.sky?.clouds ?? temperate.sky.clouds }),
+    roads: { strips, style: roadStyle(biome), posts: [] },
+    rivers: { strips: riverStrips([], riverStyle), bridges: buildBridges([], terrain, biome), style: riverStyle },
+    arches: archPlacements(route),
+    furniture: { ...furniture, signs: [], flammeRouge: null, panels: race.panels, barriers: [...finish.barriers.filter((b) => start(b.a)), ...race.barriers] },
+    crowd: { people: [...finish.people.filter((p) => start(p.position)), ...race.people], figure: "person" },
+  };
+}
+
 /**
  * Builds the whole world for a route and the `others` on its map, or, given
  * the map's road `network` (#26), for the route on that network.
@@ -296,6 +334,7 @@ const LONG = Object.freeze({ trees: 0.12, ground: 0.1, roadStep: 8, markingStep:
  */
 export function buildWorld(route, { others = [], network = null, biome = temperate, season = "summer", detail = "high" } = {}) {
   biome = resolveBiome(typeof biome === "string" ? biome : biome.id);
+  if (!network && route.id === "mont-royal" && route.scenery?.kind === "mont-royal") return montWorld(route, biome, season, detail);
   const roads = network ? network.roads() : null;
   // Every route of the map keeps its asphalt clear, whichever is ridden, so the world looks the same from all of them.
   const mapRoutes = [route, ...others.filter((o) => o.id !== route.id)];

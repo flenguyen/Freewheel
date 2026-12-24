@@ -10,7 +10,9 @@ const file = () => JSON.parse(read("mont-royal.json"));
 
 test("the committed Mont-Royal lap regenerates offline from the road and elevation extracts", () => {
   const road = JSON.parse(read("sources/mont-royal/road.json"));
-  assert.deepEqual(buildCircuit(road, read("sources/mont-royal/dem.csv")), file());
+  const local = (name) => JSON.parse(read("sources/mont-royal/" + name + ".json"));
+  const scenery = { buildings: local("buildings"), canopy: local("canopy"), streets: local("streets") };
+  assert.deepEqual(buildCircuit(road, read("sources/mont-royal/dem.csv"), scenery), file());
 });
 
 test("Mont-Royal is a closed, independent world with its own virtual export origin", () => {
