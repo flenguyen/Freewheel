@@ -71,3 +71,49 @@ export function kindColors(style) {
   colors[ROAD_KIND.gutter] = pavement.map((v) => v * 0.72);
   return colors;
 }
+
+
+/** World-space surface grain shared across road cells, corner pads and side streets. */
+export function roadDetailHook(wetness, winter) {
+  const hook = (shader) => {
+    shader.uniforms.uRoadWetness = wetness;
+    shader.uniforms.uRoadWinter = { value: Number(winter) };
+    shader.vertexShader = `attribute vec2 aRoadSurface;
+      varying vec2 vRoadWorld, vRoadSurface;
+      ${shader.vertexShader.replace("#include <project_vertex>", ROAD_DETAIL_VERTEX)}`;
+    shader.fragmentShader = `uniform float uRoadWetness, uRoadWinter;
+      varying vec2 vRoadWorld, vRoadSurface;
+      ${shader.fragmentShader
+        .replace("#include <map_fragment>", "")
+        .replace("#include <color_fragment>", ROAD_DETAIL_FRAGMENT)
+        .replace("#include <roughnessmap_fragment>", "#include <roughnessmap_fragment>\n roughnessFactor = mix(roughnessFactor, 0.26, roadWet);")}`;
+  };
+  return Object.assign(hook, { key: "roadDetail" });
+}
+
+const ROAD_DETAIL_VERTEX = `#include <project_vertex>
+  vRoadWorld = (modelMatrix * vec4(position, 1.0)).xz;
+  vRoadSurface = aRoadSurface;`; // i18n-ok: GLSL
+
+// Both scales read the scene's mipmapped grain atlas. The broad channel uses
+// the same world scale as the ground next to it, while the fine channel shows aggregate.
+const ROAD_DETAIL_FRAGMENT = `#include <color_fragment>
+  float roadKind = vRoadSurface.x;
+  float asphalt = 1.0 - step(0.5, roadKind);
+  float verge = 1.0 - step(0.5, abs(roadKind - ${ROAD_KIND.verge}.0));
+  float bank = 1.0 - step(0.5, abs(roadKind - ${ROAD_KIND.bank}.0));
+  float grit = max(verge, bank);
+  float snow = uRoadWinter * grit;
+  float macro = texture2D(map, vRoadWorld * 0.012).g;
+  float aggregate = texture2D(map, vRoadWorld * 0.90).r - 0.5;
+  float roadShade = mix(0.95, 0.83, asphalt) + (macro - 0.5) * 0.24
+    + aggregate * mix(mix(0.34, 0.62, grit), 0.23, snow);
+  float shoulder = smoothstep(0.1, 0.88, vRoadSurface.y);
+  roadShade *= 1.0 - shoulder * (0.08 + 0.13 * macro);
+  float roadWet = 0.0;
+  if (uRoadWetness > 0.0) {
+    float pooling = smoothstep(0.24, 0.68, macro);
+    roadWet = uRoadWetness * mix(0.27, 0.88, pooling) * mix(0.44, 1.0, asphalt) * (1.0 - snow);
+    roadShade *= 1.0 - 0.48 * roadWet;
+  }
+  diffuseColor.rgb *= roadShade;`; // i18n-ok: GLSL

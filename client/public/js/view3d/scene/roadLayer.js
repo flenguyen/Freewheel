@@ -7,8 +7,8 @@
  * shadows and the drifting clouds.
  */
 import * as THREE from "../../three.js";
-import { addHook, cloudShadows, heightFog } from "../assets/materials.js";
-import { asphaltTexture, kindColors } from "../assets/road.js";
+import { addHook, cloudShadows, createGrainTexture, heightFog } from "../assets/materials.js";
+import { asphaltTexture, kindColors, roadDetailHook } from "../assets/road.js";
 import { roadPostGeometry } from "../assets/props/roadPost.js";
 import { ROAD_KIND } from "../../world/plan/roadStrips.js";
 import { groundShadeHook } from "./groundShade.js";
@@ -29,9 +29,10 @@ const DRY_ROUGHNESS = 0.95;
  * @param {import("../../world/plan/strips.js").Strips} strips
  * @param {(kind: number) => boolean} keep
  * @param {number[][]} palette colour per kind
+ * @param {boolean} [detailed] carries surface kind and shoulder coordinates into the material
  * @returns {import("../../three.js").BufferGeometry[]}
  */
-export function areaGeometries(strips, keep, palette) {
+export function areaGeometries(strips, keep, palette, detailed = false) {
   const quads = strips.kinds.length / 4;
   const areas = new Map();
   for (let q = 0; q < quads; q += 1) {
@@ -50,12 +51,22 @@ export function areaGeometries(strips, keep, palette) {
     const positions = new Float32Array(list.length * 12);
     const uvs = new Float32Array(list.length * 8);
     const colors = new Float32Array(list.length * 12);
+    const detail = detailed ? new Uint8Array(list.length * 8) : null;
     list.forEach((q, n) => {
       positions.set(strips.positions.subarray(q * 12, q * 12 + 12), n * 12);
       uvs.set(strips.uvs.subarray(q * 8, q * 8 + 8), n * 8);
-      const color = palette[strips.kinds[q * 4]];
+      const kind = strips.kinds[q * 4];
+      const color = palette[kind];
+      // A road's verge starts and ends on the same side of its centre. Farm drives use the same
+      // gravel kind, but their UVs span the whole drive, so they have no single outside edge.
+      const shoulder = detailed && kind === ROAD_KIND.verge && uvs[n * 8 + 1] * uvs[n * 8 + 3] > 0;
       for (let k = 0; k < 4; k += 1) {
-        const shade = strips.shades[q * 4 + k];
+        // The detailed asphalt varies continuously in the material, independent of the strip mesh.
+        const shade = detailed && kind === ROAD_KIND.asphalt ? 1 : strips.shades[q * 4 + k];
+        if (detail) {
+          detail[n * 8 + k * 2] = kind;
+          detail[n * 8 + k * 2 + 1] = Number(shoulder && (k === 1 || k === 2));
+        }
         colors.set([color[0] * shade, color[1] * shade, color[2] * shade], n * 12 + k * 3);
       }
     });
@@ -68,6 +79,7 @@ export function areaGeometries(strips, keep, palette) {
     geometry.setAttribute("position", new THREE.BufferAttribute(positions, 3));
     geometry.setAttribute("uv", new THREE.BufferAttribute(uvs, 2));
     geometry.setAttribute("color", new THREE.BufferAttribute(colors, 3));
+    if (detail) geometry.setAttribute("aRoadSurface", new THREE.BufferAttribute(detail, 2));
     geometry.setIndex(new THREE.BufferAttribute(indices, 1));
     geometry.computeVertexNormals();
     geometry.computeBoundingSphere();
@@ -113,10 +125,10 @@ function addPosts(posts, style, group, own) {
  * @param {{strips: import("../../world/plan/strips.js").Strips, style: import("../roadStyle.js").RoadStyle,
  *   posts?: import("../roadPosts.js").PostPlacement[] | null}} roads
  * @param {{uniforms: ReturnType<typeof import("../assets/materials.js").createSharedUniforms>, track: import("./tracker.js").Tracker["track"],
- *   settings?: import("../quality.js").QualitySettings, shade?: ReturnType<typeof import("./groundShade.js").groundShadeTexture> | null}} options
+ *   grain?: import("../../three.js").Texture, settings?: import("../quality.js").QualitySettings, shade?: ReturnType<typeof import("./groundShade.js").groundShadeTexture> | null}} options
  *   `settings.roadDetail` how far the markings and posts are drawn; `shade` darkens the road under the verge's trees
  */
-export function createRoadLayer(roads, { uniforms, track, settings = null, shade = null }) {
+export function createRoadLayer(roads, { uniforms, track, grain = null, settings = null, shade = null }) {
   const { own, disposeAll } = createOwner(track);
   const group = new THREE.Group();
   group.name = "roads";
@@ -130,13 +142,17 @@ export function createRoadLayer(roads, { uniforms, track, settings = null, shade
     if (shade) addHook(made, groundShadeHook(shade));
     return made;
   };
-  const surface = material(SURFACE_OFFSET, own(asphaltTexture()));
+  const detailed = Boolean(settings?.worldDetail);
+  const wetness = detailed ? { value: 0 } : null;
+  const surfaceMap = detailed ? (grain ?? own(createGrainTexture())) : own(asphaltTexture());
+  const surface = material(SURFACE_OFFSET, surfaceMap);
+  if (detailed) addHook(surface, roadDetailHook(wetness, Boolean(roads.style.bank)));
   const marks = material(MARK_OFFSET, null);
   for (const [name, keep, made] of [
     ["road-surface", (kind) => !MARK_KINDS.has(kind), surface],
     ["road-marks", (kind) => MARK_KINDS.has(kind), marks],
   ]) {
-    for (const geometry of areaGeometries(roads.strips, keep, palette)) {
+    for (const geometry of areaGeometries(roads.strips, keep, palette, detailed && made === surface)) {
       const mesh = new THREE.Mesh(own(geometry), made);
       mesh.name = name;
       mesh.receiveShadow = true;
@@ -167,8 +183,11 @@ export function createRoadLayer(roads, { uniforms, track, settings = null, shade
     /** Wet roads are darker and glossier. */
     setEnvironment(env) {
       const wet = env.wetness ?? 0;
-      surface.color.setScalar(1 - (1 - WET.shade) * wet);
-      surface.roughness = DRY_ROUGHNESS - (DRY_ROUGHNESS - WET.roughness) * wet;
+      if (wetness) wetness.value = wet;
+      else {
+        surface.color.setScalar(1 - (1 - WET.shade) * wet);
+        surface.roughness = DRY_ROUGHNESS - (DRY_ROUGHNESS - WET.roughness) * wet;
+      }
       marks.color.setScalar(1 - (1 - WET.markShade) * wet);
     },
     dispose() {

@@ -36,6 +36,19 @@ test("each level has every switch", () => {
   }
 });
 
+test("road-level world detail is available only above Medium and can be switched off", () => {
+  assert.deepEqual(QUALITY_LEVELS.map((name) => qualitySettings(name).worldDetail), [false, false, true, true]);
+  assert.ok(!offSwitchesAt("medium").includes("worlddetail"));
+  assert.ok(offSwitchesAt("high").includes("worlddetail"));
+  setQualityOff(["worlddetail"]);
+  try {
+    assert.equal(qualitySettings("high").worldDetail, false);
+    assert.equal(qualitySettings("ultra").worldDetail, false);
+  } finally {
+    setQualityOff([]);
+  }
+});
+
 test("the post switches of each level", () => {
   const pick = (level) => {
     const s = qualitySettings(level);
@@ -227,7 +240,7 @@ test("offSwitchesAt leaves out the effects a level has off already", () => {
 });
 
 test("offSwitchesAt lists every effect a level draws", () => {
-  assert.deepEqual(offSwitchesAt("high"), ["ssao", "bloom", "rays", "dof", "shadows", "msaa", "dynres", "preload", "impostors", "shadow2", "bloomq", "leanshadow", "pixels75", "pixels60", "pixels133", "nearimpostors", "leangrass", "cachedshadows", "panorama", "nograin", "nocloudshade", "nograssfloor", "lambert", "groundlast", "plainground", "keptshadows"]);
+  assert.deepEqual(offSwitchesAt("high"), ["worlddetail", "ssao", "bloom", "rays", "dof", "shadows", "msaa", "dynres", "preload", "impostors", "shadow2", "bloomq", "leanshadow", "pixels75", "pixels60", "pixels133", "nearimpostors", "leangrass", "cachedshadows", "panorama", "nograin", "nocloudshade", "nograssfloor", "lambert", "groundlast", "plainground", "keptshadows"]);
 });
 
 test("offSwitchesAt reads the levels as built, whatever switches are applied", () => {

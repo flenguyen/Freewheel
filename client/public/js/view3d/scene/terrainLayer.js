@@ -28,6 +28,8 @@ export const TERRAIN_LODS = Object.freeze([
 ]);
 /** The grain's look on the ground (the reference's values). */
 const GRAIN = Object.freeze({ scale: 0.32, strength: 0.42, scale2: 0.012, strength2: 0.55 });
+// Near ground shows finer dirt and grit using the same texture samples and far material.
+const GRAIN_DETAIL = Object.freeze({ ...GRAIN, scale: 0.52, strength: 0.62, strength2: 0.61, bump: 0.75 });
 /** Pushes the far mesh behind the near tiles where the two overlap at the hole's edge. */
 const FAR_OFFSET = Object.freeze({ factor: 2, units: 2 });
 
@@ -203,12 +205,12 @@ export function createTerrainLayer(ground, { uniforms, settings, track, grain: g
 
   const paint = ground.paint;
   const paintTexture = paint ? own(paintTextureOf(paint)) : null;
-  const material = (offset) => {
+  const material = (offset, grainStyle = GRAIN) => {
     // The ground's per-pixel parts, each of which a bench trial leaves out (quality.js: `nograin` and the others).
     const Material = settings?.groundLambert ? THREE.MeshLambertMaterial : THREE.MeshStandardMaterial;
     const look = settings?.groundLambert ? {} : { roughness: 0.95, metalness: 0 };
     const made = own(new Material({ vertexColors: true, ...look, ...(offset ? { polygonOffset: true, polygonOffsetFactor: offset.factor, polygonOffsetUnits: offset.units } : {}) }));
-    if (settings?.groundGrain ?? true) addHook(made, grain({ texture, ...GRAIN }));
+    if (settings?.groundGrain ?? true) addHook(made, grain({ texture, ...grainStyle }));
     if (settings?.groundClouds ?? true) addHook(made, cloudShadows(uniforms));
     if (settings?.groundGrass ?? true) addHook(made, grassFloor(uniforms, outer));
     if (paintTexture) addHook(made, landPaint({ texture: paintTexture, x0: paint.x0, z0: paint.z0, width: paint.columns * paint.cell, depth: paint.rows * paint.cell }));
@@ -220,7 +222,7 @@ export function createTerrainLayer(ground, { uniforms, settings, track, grain: g
   const eye = new THREE.Vector3();
   const nearTiles = [];
   const nearGrass = grassWeights(near, plan?.masks);
-  const nearMaterial = material(null);
+  const nearMaterial = material(null, settings?.worldDetail ? GRAIN_DETAIL : GRAIN);
   if (shade) addHook(nearMaterial, groundShadeHook(shade));
   for (let j0 = 0; j0 < near.rows - 1; j0 += TILE_CELLS) {
     for (let i0 = 0; i0 < near.columns - 1; i0 += TILE_CELLS) {
