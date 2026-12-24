@@ -4,7 +4,7 @@
  * parking court and footway are based on ways 561497221, 79875413, 79875417
  * and 410948563. All widths here are scenery and leave the riding line alone.
  */
-import { ROAD_LIFT, roadFrame, roadHalfWidth, roadSurfaceAt } from "../roads.js";
+import { ROAD_LIFT, RoadIndex, roadFrame, roadHalfWidth, roadSurfaceAt } from "../roads.js";
 import { ROAD_KIND, roadStrips, TILE } from "./roadStrips.js";
 import { createStrips, mergeStrips } from "./strips.js";
 
@@ -38,8 +38,93 @@ export function montRoadClearance(distance, side) {
   return side < 0 ? Math.max(6, lookoutWidths(distance)[1] + 2) : 6;
 }
 
+/** Rasterize street capture into a small spatial index for verge openings. */
+function streetMouths(streets) {
+  const cell = 24;
+  const cells = new Map();
+  const key = (x, z) => Math.floor(x / cell) + "," + Math.floor(z / cell);
+  for (const [width, points] of streets) {
+    const radius = width / 2 + 0.75;
+    for (let i = 1; i < points.length; i++) {
+      const [x, z] = points[i - 1];
+      const [bx, bz] = points[i];
+      const dx = bx - x;
+      const dz = bz - z;
+      const length = dx * dx + dz * dz;
+      if (length === 0) continue;
+      const segment = { x, z, dx, dz, length, radius };
+      for (let ix = Math.floor((Math.min(x, bx) - radius) / cell); ix <= Math.floor((Math.max(x, bx) + radius) / cell); ix++) {
+        for (let iz = Math.floor((Math.min(z, bz) - radius) / cell); iz <= Math.floor((Math.max(z, bz) + radius) / cell); iz++) {
+          const id = ix + "," + iz;
+          if (!cells.has(id)) cells.set(id, []);
+          cells.get(id).push(segment);
+        }
+      }
+    }
+  }
+  return (x, z) => (cells.get(key(x, z)) ?? []).some((p) => {
+    const t = Math.max(0, Math.min(1, ((x - p.x) * p.dx + (z - p.z) * p.dz) / p.length));
+    return (x - p.x - t * p.dx) ** 2 + (z - p.z - t * p.dz) ** 2 < p.radius ** 2;
+  });
+}
+
+/** Offset survey polylines with extra samples so they follow the ground's grade. */
+function streetFrames(points) {
+  const sampled = [points[0]];
+  for (let i = 1; i < points.length; i++) {
+    const [x, z] = points[i - 1];
+    const [dx, dz] = [points[i][0] - x, points[i][1] - z];
+    const count = Math.ceil(Math.hypot(dx, dz) / STEP);
+    for (let j = 1; j <= count; j++) sampled.push([x + dx * j / count, z + dz * j / count]);
+  }
+  return sampled.map(([x, z], i) => {
+    const [a, b] = [sampled[Math.max(0, i - 1)], sampled[Math.min(sampled.length - 1, i + 1)]];
+    const length = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
+    return { x, z, nx: -(b[1] - a[1]) / length, nz: (b[0] - a[0]) / length };
+  });
+}
+
+/** Existing grade at the mouth; follow the drawn ground further from the ride. */
+function mappedStreets(streets, route, terrain, drawnHeight, quad) {
+  if (!streets.length) return;
+  const index = terrain.index ?? new RoadIndex(route);
+  const half = roadHalfWidth(route.lanes);
+  const point = (f, across, lift = 0) => {
+    const x = f.x + f.nx * across;
+    const z = f.z + f.nz * across;
+    const ground = Math.max(terrain.height(x, z), drawnHeight(x, z)) + 0.06;
+    const near = index.nearest(x, z, 1);
+    if (!near || near.distance > 12) return [x, ground + lift, z];
+    const along = roadFrame(route, near.sample.distance);
+    const dx = x - near.sample.x;
+    const dz = z - near.sample.z;
+    const t = dx * along.forward[0] + dz * along.forward[2];
+    const gap = Math.abs(dx * along.right[0] + dz * along.right[2]);
+    const bed = roadSurfaceAt(route, near.sample.distance + t) - 0.045;
+    const mix = Math.min(1, Math.max(0, (gap - half) / 5));
+    return [x, bed + (ground - bed) * mix + lift, z];
+  };
+  const band = (a, b, left, right, kind, shade, lift) =>
+    quad([point(a, left, lift), point(a, right, lift), point(b, right, lift), point(b, left, lift)], kind, shade);
+  for (const [width, points] of streets) {
+    const frames = streetFrames(points);
+    const outer = width / 2;
+    for (let i = 1; i < frames.length; i++) {
+      const a = frames[i - 1];
+      const b = frames[i];
+      band(a, b, -outer, outer, ROAD_KIND.asphalt, 0.95);
+      if (width < 6.7) continue;
+      // Midline dashes read as another carriageway, stopping near the race road.
+      const near = index.nearest((a.x + b.x) / 2, (a.z + b.z) / 2, 1);
+      if (i % 3 === 1 && (!near || near.distance > half + 5)) band(a, b, -0.055, 0.055, ROAD_KIND.edge, 0.67, ROAD_LIFT.marking);
+    }
+  }
+}
+
 /** Plans the asphalt, paint, sidewalks and fixed road furniture for this lap. */
-export function montRoad(route, terrain) {
+export function montRoad(route, terrain, { drawnHeight = terrain.height } = {}) {
+  const streets = route.scenery?.streets ?? [];
+  const streetMouth = streetMouths(streets);
   const strips = createStrips();
   const half = roadHalfWidth(route.lanes);
   const rails = [];
@@ -98,6 +183,9 @@ export function montRoad(route, terrain) {
       for (const side of [-1, 1]) {
         const inner = side * half;
         const outer = side * (half + WALK_WIDTH);
+        const [x, , z] = at(a, (inner + outer) / 2);
+        const [bx, , bz] = at(b, (inner + outer) / 2);
+        if (streetMouth((x + bx) / 2, (z + bz) / 2)) continue;
         kerb(a, b, side, inner);
         band(a, b, inner, outer, inner, outer, ROAD_KIND.pavement, { rise: KERB, shade: d % 12 ? 1 : 0.94 });
       }
@@ -158,5 +246,6 @@ export function montRoad(route, terrain) {
     lamps.push({ position, yaw: Math.atan2(side * f.right[2], -side * f.right[0]) });
   }
 
+  mappedStreets(streets, route, terrain, drawnHeight, quad);
   return { strips: mergeStrips([roadStrips(route, { paintAt: () => false }), strips.build()]), furniture: { rails, lamps } };
 }
