@@ -327,13 +327,14 @@ export function routeCard(route) {
  */
 export function renderRoutes(list, routes, selectedId, onSelect) {
   const cards = routes.map(routeCard);
-  drawWhenChanged(list, JSON.stringify([selectedId, cards]), onSelect, (select) =>
+  // Selection and attendance change while a button has focus. Rebuild only for a new catalogue.
+  const catalogue = cards.map((card) => ({ ...card, riders: card.riders !== null, active: undefined }));
+  drawWhenChanged(list, JSON.stringify(catalogue), onSelect, (select) =>
     list.replaceChildren(
       ...cards.map((card) => {
         const item = element("li");
         const button = element("button", "route-card");
         button.type = "button";
-        button.setAttribute("aria-pressed", String(card.id === selectedId));
         if (card.special) button.classList.add("studio-card");
         if (card.title) button.title = card.title;
         const head = element("span", "route-head");
@@ -343,7 +344,7 @@ export function renderRoutes(list, routes, selectedId, onSelect) {
         if (card.description) button.append(element("span", "route-description", card.description));
         const foot = element("span", "route-foot");
         foot.append(element("span", "route-stats", card.stats));
-        if (card.riders !== null) foot.append(element("span", card.active ? "route-riders active" : "route-riders", card.riders));
+        if (card.riders !== null) foot.append(element("span", "route-riders"));
         button.append(foot);
         button.addEventListener("click", () => select(card.id));
         item.append(button);
@@ -351,6 +352,17 @@ export function renderRoutes(list, routes, selectedId, onSelect) {
       }),
     ),
   );
+  cards.forEach((card, i) => {
+    const button = list.children[i].firstElementChild;
+    const pressed = String(card.id === selectedId);
+    if (button.getAttribute("aria-pressed") !== pressed) button.setAttribute("aria-pressed", pressed);
+    if (card.riders === null) return;
+    const riders = button.querySelector(".route-riders");
+    if (riders.textContent !== card.riders) {
+      riders.textContent = card.riders;
+      riders.className = card.active ? "route-riders active" : "route-riders";
+    }
+  });
 }
 
 /**

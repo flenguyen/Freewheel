@@ -94,3 +94,25 @@ test("a card's label hyphenates a long word, never splits it anywhere", () => {
   assert.match(label[2], /hyphens:\s*auto/);
   assert.doesNotMatch(label[2], /overflow-wrap:\s*anywhere|word-break:\s*break-all/);
 });
+
+test("reduced motion covers the start menu and summary outside a full-screen host", () => {
+  const reduced = rules(css).filter(([scope]) => scope.includes("prefers-reduced-motion: reduce"));
+  for (const host of [".m-start", ".m-modal-host"]) {
+    assert.ok(reduced.some(([, selector, body]) =>
+      selector.includes(host + " *") && /transition:\s*none/.test(body) && /animation:\s*none/.test(body)), host);
+  }
+});
+
+test("keyboard focus is visible on start and finish controls as well as menu pages", () => {
+  for (const host of [".m-start", ".m-modal-host", ".m-host"]) {
+    assert.ok(rules(css).some(([, selector, body]) =>
+      selector.includes(host + " :focus-visible") && /outline:[^;]*var\(--m-lemon\)/.test(body)), host);
+  }
+});
+
+test("keyboard riders reach the ride modes before optional buddy controls", () => {
+  const html = readFileSync(new URL("../public/index.html", import.meta.url), "utf8");
+  const modes = html.indexOf('id="ride-modes"');
+  const buddy = html.indexOf('id="buddy-choice"');
+  assert.ok(modes >= 0 && modes < buddy && buddy < html.indexOf('id="join"'));
+});
