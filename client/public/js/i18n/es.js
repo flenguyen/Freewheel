@@ -327,6 +327,7 @@ export default {
   "route.herne-hill-clockwise.description": "El velódromo de Herne Hill en el sentido contrario, desde la misma línea de salida y meta; compartido con ciclistas de otras apps cuando este servidor está conectado a OpenBikeNet.",
   "route.island-tour.name": "Island Tour",
   "route.island-tour.description": "La vuelta larga: el valle del río, el puerto desde el oeste, la carretera alta y de nuevo abajo por el valle del oeste.",
+  "route.mont-royal.description": "Sube por la vía Camillien-Houde, pasa el mirador y cruza Montreal de vuelta a la avenida del Parc. © Colaboradores de OpenStreetMap (ODbL) · NRCan",
   "route.lanzarote-lava-180.description": "Un circuito de 180 km alrededor de Lanzarote con unos 2500 m de desnivel positivo, en el espíritu del famoso sector ciclista del triatlón de larga distancia de la isla. Orden del recorrido sin confirmar: elaborado a partir de guías públicas, a la espera de que lo revise alguien que lo conozca.",
   "route.riverside-flats.name": "Riverside Flats",
   "route.riverside-flats.description": "Rápida y llana por el valle del río, ideal para ir a rueda y para esprints.",
