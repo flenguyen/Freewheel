@@ -6,6 +6,7 @@ import { createSharedUniforms } from "../public/js/view3d/assets/materials.js";
 import { NATURE } from "../public/js/view3d/assets/nature/index.js";
 import { atlasLayout } from "../public/js/view3d/bake/atlasLayout.js";
 import { createImpostorLayer, IMPOSTOR_CELL } from "../public/js/view3d/scene/impostorLayer.js";
+import { createForestLayer } from "../public/js/view3d/scene/forestLayer.js";
 import { STRIDE } from "../public/js/view3d/scene/plantChunks.js";
 import { createTracker } from "../public/js/view3d/scene/tracker.js";
 import { qualitySettings } from "../public/js/view3d/quality.js";
@@ -143,4 +144,31 @@ test("far pictures keep their outline: alpha is boosted by the mip level, sample
   assert.doesNotMatch(take.slice(0, take.indexOf("}") + 1), /texture2D|\breturn\b/, "no early return before sampling, no implicit-derivative sampling");
   assert.match(shader.fragmentShader, /impostorLod/);
   layer.dispose();
+});
+
+test("each tree keeps its own shade when the forest switches to the atlas", () => {
+  const id = KINDS[0];
+  const pair = { trees: { [id]: new Float32Array([2, 0, 3, 0, 1, 47, 0, 59, 0, 1]) }, roadside: {} };
+  const settings = qualitySettings("high");
+  const forest = createForestLayer(pair, options({ settings }));
+  const pictures = createImpostorLayer(pair, options({ atlas: fakeAtlas([id]), settings }));
+  const colours = pictures.cells[0].mesh.geometry.getAttribute("color");
+  assert.ok(colours);
+  assert.notEqual(colours.getX(0), colours.getX(1));
+  for (const lod of ["near", "far"]) {
+    const parts = forest.chunks[0][lod].children;
+    assert.ok(parts.length);
+    for (const part of parts) assert.deepEqual(part.instanceColor.array, colours.array);
+  }
+  forest.dispose();
+  pictures.dispose();
+});
+
+test("Medium spends no vertex attribute on tree variations", () => {
+  const forest = createForestLayer(plan, options());
+  const pictures = createImpostorLayer(plan, options({ atlas: fakeAtlas() }));
+  assert.equal(forest.chunks[0].near.children[0].instanceColor, null);
+  assert.equal(pictures.cells[0].mesh.geometry.hasAttribute("color"), false);
+  forest.dispose();
+  pictures.dispose();
 });

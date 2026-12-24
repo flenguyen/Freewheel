@@ -9,6 +9,7 @@
  * dither out across the switch's band and the impostor layer takes over.
  */
 import * as THREE from "../../three.js";
+import { placeLot } from "../../world/plan/thin.js";
 import { impostorDither } from "../bake/impostorMaterial.js";
 import { createNearShadows } from "./nearShadows.js";
 
@@ -16,6 +17,26 @@ import { createNearShadows } from "./nearShadows.js";
 export const CHUNK_SIZE = 300;
 /** Numbers per planted item: x, y, z, yaw, scale. */
 export const STRIDE = 5;
+
+/**
+ * One shade per tree from its foot in world metres. Patches of trees share a warmer or cooler
+ * cast, with a smaller variation from tree to tree. The atlas and the fallback hull use the
+ * very same colours across their fade. Calculate once at build time, shared by all mesh parts.
+ */
+export function treeColours(feet, indices = null) {
+  const count = indices ? indices.length : feet.length / 3;
+  const rgb = new Float32Array(count * 3);
+  for (let n = 0; n < count; n += 1) {
+    const o = indices ? indices[n] * STRIDE : n * 3;
+    const x = feet[o], z = feet[o + 2];
+    const grove = Math.sin(x * 0.043 + z * 0.026) * Math.cos(z * 0.051 - x * 0.017);
+    const light = 0.82 + 0.28 * placeLot(z, -x);
+    rgb[n * 3] = light * (1 + 0.22 * grove);
+    rgb[n * 3 + 1] = light * (1 + 0.06 * grove);
+    rgb[n * 3 + 2] = light * (1 - 0.16 * grove);
+  }
+  return new THREE.InstancedBufferAttribute(rgb, 3);
+}
 
 /**
  * @typedef {object} PlantChunk
@@ -53,6 +74,7 @@ function setInstance(array, n, data, i) {
  * @param {Record<string, {parts: Function}>} options.assets plants by id; ids without one are skipped
  * @param {string} options.season
  * @param {boolean} options.detail trims leaf cards (low graphics)
+ * @param {boolean} [options.varyTrees] match tree tints to the distant atlas
  * @param {boolean} options.leafShadows whether leaf cards cast shadows
  * @param {{near: number, far: number}} options.reach metres; `far` 0 draws no far parts
  * @param {object} options.uniforms shared shader uniforms
@@ -64,7 +86,7 @@ function setInstance(array, n, data, i) {
  * @param {number} [options.shadowReach] metres around the shadow box's centre the plants cast from, one copy per part
  *   for all chunks (nearShadows.js); without it every near part casts from its chunk
  */
-export function createPlantChunks(items, { assets, season, detail, leafShadows, reach, uniforms, own, name = "plants", impostorKinds = new Set(), switchFor, band = 0, shadowReach }) {
+export function createPlantChunks(items, { assets, season, detail, varyTrees = false, leafShadows, reach, uniforms, own, name = "plants", impostorKinds = new Set(), switchFor, band = 0, shadowReach }) {
   const object = new THREE.Group();
   object.name = name;
   /** @type {PlantChunk[]} */
@@ -140,11 +162,13 @@ export function createPlantChunks(items, { assets, season, detail, leafShadows, 
         chunk.z0 = Math.min(chunk.z0, data[i * STRIDE + 2]);
         chunk.z1 = Math.max(chunk.z1, data[i * STRIDE + 2]);
       }
+      const colours = varyTrees && asset.impostor ? treeColours(data, list) : null;
       for (const lod of ["near", "far"]) {
         if (lodReach[lod] <= 0 && lod === "far") continue;
         chunk[lod].name = `${id}-${lod}`;
         for (const [index, part] of parts[lod].entries()) {
           const mesh = own(new THREE.InstancedMesh(part.geometry, part.material, list.length));
+          if (colours) mesh.instanceColor = colours;
           list.forEach((item, n) => setInstance(mesh.instanceMatrix.array, n, data, item));
           const card = Boolean(part.material.alphaTest);
           mesh.castShadow = lod === "near" && (card ? leafShadows : true);

@@ -13,7 +13,8 @@ import * as THREE from "../../three.js";
 import { cloudShadows, heightFog, addHook } from "../assets/materials.js";
 import { impostorMaterial } from "../bake/impostorMaterial.js";
 import { switchDistance } from "../quality.js";
-import { STRIDE } from "./plantChunks.js";
+import { cinematicPlants } from "../assets/nature/cinematic/kit.js";
+import { STRIDE, treeColours } from "./plantChunks.js";
 import { createOwner } from "./tracker.js";
 
 /** Metres per cell edge. */
@@ -69,6 +70,8 @@ export function createImpostorLayer(plan, { atlas = null, settings, uniforms, tr
     const shapes = [...kinds.map(([, entry]) => shapeOf(entry, settings)), ...(settings.backRow ? kinds.map(([, entry]) => shapeOf(entry, backLevel)) : [])];
     nearest = Math.min(...shapes.map((shape) => shape.near));
     const material = own(impostorMaterial({ atlas: next, kinds: shapes, band: settings.impostors.band, blend: settings.impostors.blend, facePosition: Boolean(settings.impostors.facePosition) }));
+    // Cinematic gathers its visible trees into a different order each frame.
+    material.vertexColors = Boolean(settings.worldDetail && !cinematicPlants());
     addHook(material, cloudShadows(uniforms));
     addHook(material, heightFog(uniforms));
 
@@ -116,6 +119,7 @@ export function createImpostorLayer(plan, { atlas = null, settings, uniforms, tr
       geometry.setAttribute("impostorFoot", new THREE.InstancedBufferAttribute(feet, 3));
       geometry.setAttribute("impostorYawScale", new THREE.InstancedBufferAttribute(yawScale, 2));
       geometry.setAttribute("impostorKind", new THREE.InstancedBufferAttribute(kind, 1));
+      if (material.vertexColors) geometry.setAttribute("color", treeColours(feet));
       geometry.instanceCount = count;
       // The quad's own corners say nothing about where it is drawn: the bounds are the cell's trees, crowns included.
       const box = new THREE.Box3(new THREE.Vector3(cell.x0, y0, cell.z0), new THREE.Vector3(cell.x1, y1 + tallest * scale, cell.z1));
